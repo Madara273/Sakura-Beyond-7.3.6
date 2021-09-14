@@ -124,8 +124,8 @@ scm_version()
 			printf "%s%05d" "-" "${count}"
 		fi
 
-		# Add -g and exactly 12 hex chars.
-		printf '%s%.12s' -g "$head"
+		# Add -g and exactly 8 hex chars.
+		printf '%s%.8s' -g "$head"
 	fi
 }
 
