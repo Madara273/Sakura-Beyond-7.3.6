@@ -98,8 +98,17 @@ static inline u32 avc_audit_required(u32 requested, struct av_decision *avd,
 	return audited;
 }
 
+#ifdef CONFIG_AUDIT
 int slow_avc_audit(u32 ssid, u32 tsid, u16 tclass, u32 requested, u32 audited,
 		   u32 denied, int result, struct common_audit_data *a);
+#else
+static inline int slow_avc_audit(u32 ssid, u32 tsid, u16 tclass, u32 requested,
+				 u32 audited, u32 denied, int result,
+				 struct common_audit_data *a)
+{
+	return 0;
+}
+#endif
 
 /**
  * avc_audit - Audit the granting or denial of permissions.
