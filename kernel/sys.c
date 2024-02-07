@@ -1378,10 +1378,19 @@ static int override_release(char __user *release, size_t len)
 SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 {
 	struct new_utsname tmp;
+	char comm[TASK_COMM_LEN];
 
 	down_read(&uts_sem);
 	memcpy(&tmp, utsname(), sizeof(tmp));
 	up_read(&uts_sem);
+
+	/* The netmgrd IWLAN policy expects a Qualcomm kernel release suffix. */
+	get_task_comm(comm, current->group_leader);
+	if (!strcmp(comm, "netmgrd"))
+		snprintf(tmp.release, sizeof(tmp.release), "%u.%u.%u-qgki",
+			 LINUX_VERSION_MAJOR, LINUX_VERSION_PATCHLEVEL,
+			 LINUX_VERSION_SUBLEVEL);
+
 	override_custom_release(tmp.release, sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
