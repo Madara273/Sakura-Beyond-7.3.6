@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0
 
 UTS_MACHINE=$1
-CC_VERSION="$2"
+CC_VERSION=$(echo "$2" | sed -e 's/ *(http[^)]*)//g' -e 's/\([0-9]\)git\>/\1/' \
+		-e 's/[[:space:]]*$//')
 LD=$3
 
 if test -z "$KBUILD_BUILD_USER"; then
@@ -17,7 +18,8 @@ else
 fi
 
 LD_VERSION=$(LC_ALL=C $LD -v | head -n1 |
-		sed -e 's/(compatible with [^)]*)//' -e 's/[[:space:]]*$//')
+		sed -e 's/(compatible with [^)]*)//' -e 's/ *(http[^)]*)//g' \
+		    -e 's/\([0-9]\)git\>/\1/' -e 's/[[:space:]]*$//')
 
 if [ -z "$KBUILD_COMPILER_STRING" ]; then
 	LINUX_COMPILER="${CC_VERSION}, ${LD_VERSION}"
