@@ -15,9 +15,6 @@
 
 #include "dsi_display.h"
 #include "dsi_panel_amb670.h"
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-#include "iris/dsi_iris5_api.h"
-#endif
 #include "dsi_ctrl_hw.h"
 #include "dsi_parser.h"
 #include "sde_dbg.h"
@@ -421,19 +418,9 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 			goto error_disable_gpio;
 	}
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active) {
-		iris_power_on(panel);
-		iris_reset();
-	}
-#endif
 	rc = dsi_panel_reset(panel);
 	if (rc) {
 		DSI_ERR("[%s] failed to reset panel, rc=%d\n", panel->name, rc);
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-		if (panel->iris_active)
-			iris_power_off(panel);
-#endif
 		goto error_disable_gpio;
 	}
 
@@ -462,10 +449,6 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 {
 	int rc = 0;
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active)
-		iris_power_off(panel);
-#endif
 	if (gpio_is_valid(panel->reset_config.disp_en_gpio))
 		gpio_set_value(panel->reset_config.disp_en_gpio, 0);
 
@@ -540,18 +523,6 @@ static int dsi_panel_tx_cmd_set_dbv(struct dsi_panel *panel,
 		goto error;
 	}
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active && iris_is_pt_mode(panel) && !dbv) {
-		struct dsi_panel_cmd_set cmdset = {
-			.type = type,
-			.state = state,
-			.count = count,
-			.cmds = cmds,
-		};
-
-		return iris_pt_send_panel_cmd(panel, &cmdset);
-	}
-#endif
 	/* Latch normal/HBM mode with its matching drive level in one burst. */
 	batch_fod_dbv = panel->bl_config.amb670_curve &&
 		(type == DSI_CMD_SET_OPLUS_HBM_ON ||
@@ -733,10 +704,6 @@ static int dsi_panel_fod_hbm_pair(const struct dsi_panel *panel)
 
 	if (!panel->bl_config.amb670_curve)
 		return -ENOENT;
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active)
-		return -ENOENT;
-#endif
 
 	for (i = 0; i + 1 < set->count; i++) {
 		const struct mipi_dsi_msg *control = &set->cmds[i].msg;
@@ -1041,11 +1008,6 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 	}
 
 	bl_lvl = dsi_panel_dcs_dbv(panel, bl_lvl);
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active && iris_is_pt_mode(panel))
-		rc = iris_update_backlight(1, bl_lvl);
-	else
-#endif
 	rc = mipi_dsi_dcs_set_display_brightness(dsi, bl_lvl);
 	if (rc < 0)
 		DSI_ERR("failed to update dcs backlight:%d\n", bl_lvl);
@@ -2386,7 +2348,6 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-opec-on-id7-command",
 	"qcom,mdss-dsi-loading-effect-off-command",
 	"qcom,mdss-dsi-loading-effect-off-id6-command",
-	"iris,abyp-panel-command",
 	[DSI_CMD_SET_OPLUS_GLOBAL_HBM_ENTER] = "qcom,mdss-dsi-hbm-enter-switch-command",
 	[DSI_CMD_SET_OPLUS_GLOBAL_HBM_EXIT] = "qcom,mdss-dsi-hbm-exit-switch-command",
 	[DSI_CMD_SET_OPLUS_DLY_ON] = "qcom,mdss-dsi-dly-on-command",
@@ -2436,7 +2397,6 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-opec-on-id7-command-state",
 	"qcom,mdss-dsi-loading-effect-off-command-state",
 	"qcom,mdss-dsi-loading-effect-off-id6-command-state",
-	"iris,abyp-panel-command-state",
 	[DSI_CMD_SET_OPLUS_GLOBAL_HBM_ENTER] = "qcom,mdss-dsi-hbm-enter-switch-command-state",
 	[DSI_CMD_SET_OPLUS_GLOBAL_HBM_EXIT] = "qcom,mdss-dsi-hbm-exit-switch-command-state",
 	[DSI_CMD_SET_OPLUS_DLY_ON] = "qcom,mdss-dsi-dly-on-command-state",
@@ -5491,15 +5451,6 @@ int dsi_panel_switch(struct dsi_panel *panel)
 				 panel->name, rc);
 	}
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active) {
-		struct dsi_display_mode *mode = panel->cur_mode;
-
-		rc = iris_switch(panel,
-				 &mode->priv_info->cmd_sets[DSI_CMD_SET_TIMING_SWITCH],
-				 &mode->timing);
-	} else
-#endif
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_TIMING_SWITCH);
 	if (rc) {
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_TIMING_SWITCH cmds, rc=%d\n",
@@ -5534,15 +5485,6 @@ int dsi_panel_post_switch(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active) {
-		struct dsi_display_mode *mode = panel->cur_mode;
-
-		rc = iris_post_switch(panel,
-				      &mode->priv_info->cmd_sets[DSI_CMD_SET_POST_TIMING_SWITCH],
-				      &mode->timing);
-	} else
-#endif
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_POST_TIMING_SWITCH);
 	if (rc)
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_POST_TIMING_SWITCH cmds, rc=%d\n",
@@ -5590,11 +5532,6 @@ int dsi_panel_enable(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active)
-		rc = iris_enable(panel, &panel->cur_mode->priv_info->cmd_sets[DSI_CMD_SET_ON]);
-	else
-#endif
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_ON);
 	if (rc) {
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_ON cmds, rc=%d\n",
@@ -5701,10 +5638,6 @@ int dsi_panel_disable(struct dsi_panel *panel)
 			dsi_pwr_panel_regulator_mode_set(&panel->power_info,
 				"ibb", REGULATOR_MODE_STANDBY);
 		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_OFF);
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-		if (panel->iris_active)
-			iris_disable(panel, NULL);
-#endif
 		if (rc) {
 			/*
 			 * Sending panel off commands may fail when  DSI

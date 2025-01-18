@@ -43,9 +43,6 @@
 #include "msm_gem.h"
 
 #include "dsi_display.h"
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-#include "iris/dsi_iris5_api.h"
-#endif
 #include "dsi_drm.h"
 #include "sde_wb.h"
 #include "dp_display.h"
@@ -4467,9 +4464,6 @@ static const struct msm_kms_funcs kms_funcs = {
 	.get_mixer_count = sde_kms_get_mixer_count,
 	.get_dsc_count = sde_kms_get_dsc_count,
 	.in_trusted_vm = sde_kms_in_trusted_vm,
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	.iris_operate = iris_sde_kms_iris_operate,
-#endif
 };
 
 static int _sde_kms_mmu_destroy(struct sde_kms *sde_kms)

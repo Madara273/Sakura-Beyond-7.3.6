@@ -42,9 +42,6 @@
 #include "sde_formats.h"
 #include "sde_encoder.h"
 #include "dsi_display.h"
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-#include "iris/dsi_iris5_api.h"
-#endif
 #include "sde_encoder_phys.h"
 #include "sde_hw_dsc.h"
 #include "sde_hw_vdc.h"
@@ -5122,9 +5119,6 @@ static int _sde_encoder_prepare_for_kickoff_processing(struct drm_encoder *drm_e
 
 	_sde_encoder_update_master(drm_enc, params);
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	iris_sde_prepare_for_kickoff(sde_enc->num_phys_encs, sde_enc->cur_master);
-#endif
 	_sde_encoder_update_roi(drm_enc);
 
 	if (sde_enc->cur_master && sde_enc->cur_master->connector) {
@@ -5414,9 +5408,6 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 	/* delay frame kickoff based on expected present time */
 	_sde_encoder_delay_kickoff_processing(sde_enc);
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	iris_sde_encoder_kickoff(sde_enc->num_phys_encs, sde_enc->cur_master);
-#endif
 	/* All phys encs are ready to go, trigger the kickoff */
 	sde_encoder_update_fod_session(sde_enc, true);
 	_sde_encoder_kickoff_phys(sde_enc, config_changed);
@@ -5429,9 +5420,6 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 			phys->ops.handle_post_kickoff(phys);
 	}
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	iris_sde_encoder_sync_panel_brightness(sde_enc->num_phys_encs, sde_enc->cur_master);
-#endif
 	if (sde_enc->autorefresh_solver_disable &&
 			!_sde_encoder_is_autorefresh_enabled(sde_enc))
 		_sde_encoder_update_rsc_client(drm_enc, true);
@@ -6400,9 +6388,6 @@ int sde_encoder_wait_for_event(struct drm_encoder *drm_enc,
 		}
 	}
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	iris_sde_encoder_wait_for_event(sde_enc->num_phys_encs, sde_enc->cur_master, event);
-#endif
 	return ret;
 }
 

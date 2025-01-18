@@ -290,10 +290,6 @@ struct dsi_panel {
 	bool sync_broadcast_en;
 	u32 dsc_count;
 	u32 lm_count;
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	bool is_secondary;
-	bool iris_active;
-#endif
 
 	int panel_test_gpio;
 	int power_mode;

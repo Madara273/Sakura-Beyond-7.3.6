@@ -55,8 +55,6 @@
  * implementation is loaded at runtime.  The kms module is responsible
  * for constructing the appropriate planes/crtcs/encoders/connectors.
  */
-struct msm_iris_operate_value;
-
 struct msm_kms_funcs {
 	/* hw initialization: */
 	int (*hw_init)(struct msm_kms *kms);
@@ -145,10 +143,6 @@ struct msm_kms_funcs {
 	int (*get_dsc_count)(const struct msm_kms *kms,
 			u32 hdisplay, u32 *num_dsc);
 	bool (*in_trusted_vm)(const struct msm_kms *kms);
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	int (*iris_operate)(struct msm_kms *kms, u32 operate_type,
-			    struct msm_iris_operate_value *operate_value);
-#endif
 };
 
 struct msm_kms {

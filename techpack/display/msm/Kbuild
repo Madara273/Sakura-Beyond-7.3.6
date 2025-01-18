@@ -282,25 +282,6 @@ msm_drm-$(CONFIG_DRM_MSM_DSI) += dsi/dsi_phy.o \
 
 msm_drm-$(CONFIG_DSI_PARSER) += dsi/dsi_parser.o
 
-msm_drm-$(CONFIG_QTI_DISPLAY_IRIS5) += dsi/iris/dsi_iris5_ioctl.o \
-				dsi/iris/dsi_iris5_lightup.o \
-				dsi/iris/dsi_iris5_lightup_ocp.o \
-				dsi/iris/dsi_iris5_lp.o \
-				dsi/iris/dsi_iris5_lut.o \
-				dsi/iris/dsi_iris5_pq.o \
-				dsi/iris/dsi_iris5_mode_switch.o \
-				dsi/iris/dsi_iris5_cmds.o \
-				dsi/iris/dsi_iris5_i3c.o \
-				dsi/iris/dsi_iris5_i2c.o \
-				dsi/iris/dsi_iris5_loop_back.o \
-				dsi/iris/dsi_iris5_gpio.o \
-				dsi/iris/dsi_iris5_frc.o \
-				dsi/iris/dsi_iris5_timing_switch.o \
-				dsi/iris/dsi_iris5_dbg.o \
-				dsi/iris/msm_iris5_extended.o \
-				dsi/iris/sde_iris5_extended.o \
-				dsi/iris/dsi_iris5_extended.o
-
 msm_drm-$(CONFIG_THERMAL_OF) += msm_cooling_device.o
 
 msm_drm-$(CONFIG_DRM_MSM) += msm_atomic.o \
