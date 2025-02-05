@@ -21,6 +21,18 @@ LD_VERSION=$(LC_ALL=C $LD -v | head -n1 |
 
 if [ -z "$KBUILD_COMPILER_STRING" ]; then
 	LINUX_COMPILER="${CC_VERSION}, ${LD_VERSION}"
+
+	# Add the repository, branch and last commit, skipping what is unknown,
+	# for example the branch of a tree checked out by repo.
+	repo_dir=$(dirname "$0")
+	remote=$(git -C "$repo_dir" remote 2>/dev/null | head -n1)
+	url=$(git -C "$repo_dir" remote get-url --push "$remote" 2>/dev/null |
+		sed -n -E -e 's/\.git$//' -e 's|.*[:/]([^:/]+)/([^:/]+)$|\1, \2|p')
+	branch=$(git -C "$repo_dir" symbolic-ref -q --short HEAD 2>/dev/null)
+	commit=$(git -C "$repo_dir" rev-parse --short=8 HEAD 2>/dev/null)
+	for info in "$url" "$branch" "$commit"; do
+		[ -z "$info" ] || LINUX_COMPILER="$LINUX_COMPILER, $info"
+	done
 else
 	LINUX_COMPILER=$KBUILD_COMPILER_STRING
 fi
