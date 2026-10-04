@@ -146,7 +146,7 @@
 };
 
 &cam_smmu_icp {
-	qcom,iommu-faults = "stall-disable", "non-fatal";
+	qcom,iommu-faults = "stall-disable", "HUPCF", "non-fatal";
 };
 
 &soc {
