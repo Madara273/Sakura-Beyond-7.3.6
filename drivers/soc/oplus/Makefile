@@ -5,3 +5,4 @@ obj-$(CONFIG_OPLUS_DEVICE_IFNO) += device_info/
 obj-$(CONFIG_OPLUS_FEATURE_SENSOR_CFG) += sensor/
 obj-$(CONFIG_OPLUS_RF_CABLE) += rf-cable.o
 obj-$(CONFIG_OPLUS_FEATURE_CPUFREQ_BOUNCING) += cpufreq_bouncing/
+obj-$(CONFIG_OPLUS_SUBSYS_SLEEP_MONITOR) += subsys_sleep_monitor/
