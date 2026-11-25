@@ -635,7 +635,8 @@
 	qcom,thermal-mitigation = <3000000 1500000 1000000 500000>;
 	compatible = "oplus,sm8350";
 	qcom,input_current_charger_ma = <2000>;
-	qcom,pd_input_current_charger_ma = <2000>;
+	/* Shared by lemonade, lemonadep and lemonadep-t0. */
+	qcom,pd_input_current_charger_ma = <3000>;
 	qcom,qc_input_current_charger_ma = <2000>;
 
 	qcom,input_current_usb_ma = <500>;

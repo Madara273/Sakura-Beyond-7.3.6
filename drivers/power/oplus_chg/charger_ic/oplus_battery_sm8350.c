@@ -1683,6 +1683,27 @@ static int usb_icl[] = {
 	300, 500, 900, 1200, 1350, 1500, 1750, 2000, 3000,
 };
 
+static bool oplus_pd_allows_3a(struct oplus_chg_chip *chip,
+			      struct battery_chg_dev *bcdev, struct psy_state *pst)
+{
+	if (chip->temperature >= chip->limits.led_high_bat_decidegc ||
+	    qpnp_get_prop_charger_voltage_now() < 8500 ||
+	    read_property_id(bcdev, pst, USB_ADAP_TYPE))
+		return false;
+
+	switch (pst->prop[USB_ADAP_TYPE]) {
+	case POWER_SUPPLY_USB_TYPE_PD:
+	case POWER_SUPPLY_USB_TYPE_PD_DRP:
+	case POWER_SUPPLY_USB_TYPE_PD_PPS:
+		break;
+	default:
+		return false;
+	}
+
+	return !read_property_id(bcdev, pst, USB_CURR_MAX) &&
+	       pst->prop[USB_CURR_MAX] >= 3000000;
+}
+
 static int oplus_chg_set_input_current(int current_ma)
 {
 	int rc = 0, i = 0;
@@ -1706,6 +1727,11 @@ static int oplus_chg_set_input_current(int current_ma)
 	bcdev = chip->pmic_spmi.bcdev_chip;
 	pst = &bcdev->psy_list[PSY_TYPE_USB];
 	prop_id = get_property_id(pst, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT);
+
+	if (current_ma > 2000 && chip->pd_chging &&
+	    chip->limits.default_pd_input_current_charger_ma == 3000 &&
+	    !oplus_pd_allows_3a(chip, bcdev, pst))
+		current_ma = 2000;
 
 	chg_debug("usb input max current limit=%d setting %02x\n", current_ma, i);
 	if (chip->batt_volt > 4100) {
