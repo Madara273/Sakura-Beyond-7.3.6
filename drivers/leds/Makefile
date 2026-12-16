@@ -127,3 +127,9 @@ obj-y					+= blink/
 
 # Simatic LED drivers
 obj-y					+= simatic/
+# Simple LED drivers
+obj-y					+= simple/
+
+# Qualcomm platform providers
+obj-y := $(filter-out leds-aw200xx.o,$(obj-y))
+obj-m := $(filter-out leds-aw200xx.o,$(obj-m))

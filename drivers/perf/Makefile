@@ -37,3 +37,7 @@ obj-$(CONFIG_MESON_DDR_PMU) += amlogic/
 obj-$(CONFIG_CXL_PMU) += cxl_pmu.o
 obj-$(CONFIG_NVIDIA_TEGRA410_CMEM_LATENCY_PMU) += nvidia_t410_cmem_latency_pmu.o
 obj-$(CONFIG_NVIDIA_TEGRA410_C2C_PMU) += nvidia_t410_c2c_pmu.o
+
+# Qualcomm platform providers
+obj-y := $(filter-out dwc_pcie_pmu.o,$(obj-y))
+obj-m := $(filter-out dwc_pcie_pmu.o,$(obj-m))

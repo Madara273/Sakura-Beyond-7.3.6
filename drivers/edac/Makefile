@@ -91,3 +91,7 @@ obj-$(CONFIG_EDAC_VERSAL)		+= versal_edac.o
 obj-$(CONFIG_EDAC_LOONGSON)		+= loongson_edac.o
 obj-$(CONFIG_EDAC_VERSALNET)		+= versalnet_edac.o
 obj-$(CONFIG_EDAC_CORTEX_A72)		+= a72_edac.o
+
+# Qualcomm platform providers
+obj-y := $(filter-out qcom_edac.o,$(obj-y))
+obj-m := $(filter-out qcom_edac.o,$(obj-m))

@@ -43,3 +43,7 @@ obj-$(CONFIG_POWER_RESET_SC27XX) += sc27xx-poweroff.o
 obj-$(CONFIG_NVMEM_REBOOT_MODE) += nvmem-reboot-mode.o
 obj-$(CONFIG_POWER_MLXBF) += pwr-mlxbf.o
 obj-$(CONFIG_POWER_RESET_QEMU_VIRT_CTRL) += qemu-virt-ctrl.o
+
+# Qualcomm platform providers
+obj-y := $(filter-out msm-poweroff.o qcom-pon.o reboot-mode.o,$(obj-y))
+obj-m := $(filter-out msm-poweroff.o qcom-pon.o reboot-mode.o,$(obj-m))

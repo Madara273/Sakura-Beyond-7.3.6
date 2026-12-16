@@ -12,3 +12,6 @@ obj-$(CONFIG_INTERCONNECT_SAMSUNG)	+= samsung/
 obj-$(CONFIG_INTERCONNECT_CLK)		+= icc-clk.o
 
 obj-$(CONFIG_INTERCONNECT_KUNIT_TEST) += icc-kunit.o
+# Qualcomm platform providers
+obj-y := $(filter-out icc-clk.o,$(obj-y))
+obj-m := $(filter-out icc-clk.o,$(obj-m))
