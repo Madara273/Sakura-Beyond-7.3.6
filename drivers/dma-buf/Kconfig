@@ -69,3 +69,5 @@ menuconfig DMABUF_HEAPS
 source "drivers/dma-buf/heaps/Kconfig"
 
 endmenu
+
+source "drivers/dma-buf/ioncompat/Kconfig"

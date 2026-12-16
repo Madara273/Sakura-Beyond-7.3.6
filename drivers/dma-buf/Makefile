@@ -14,3 +14,6 @@ dmabuf_kunit-y := \
 	st-dma-resv.o
 
 obj-$(CONFIG_DMABUF_KUNIT_TEST) += dmabuf_kunit.o
+obj-$(CONFIG_DMABUF_SELFTESTS)	+= dmabuf_selftests.o
+
+obj-$(CONFIG_ION_COMPAT) += ioncompat/
