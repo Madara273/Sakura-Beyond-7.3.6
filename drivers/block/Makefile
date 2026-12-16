@@ -41,3 +41,7 @@ obj-$(CONFIG_BLK_DEV_UBLK)			+= ublk_drv.o
 obj-$(CONFIG_BLK_DEV_ZONED_LOOP) += zloop.o
 
 swim_mod-y	:= swim.o swim_asm.o
+
+# Qualcomm platform providers
+obj-y := $(filter-out virtio_blk.o zram/,$(obj-y))
+obj-m := $(filter-out virtio_blk.o zram/,$(obj-m))
