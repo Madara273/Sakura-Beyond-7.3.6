@@ -109,6 +109,8 @@ source "drivers/media/Kconfig"
 
 source "drivers/video/Kconfig"
 
+source "techpack/gpu/Kconfig"
+
 source "drivers/accel/Kconfig"
 
 source "sound/Kconfig"

@@ -41,9 +41,6 @@ void format(void)
 	exit(2);
 }
 
-#ifdef USE_PKCS11_ENGINE
-static const char *key_pass;
-#endif
 static BIO *wb;
 static char *cert_dst;
 static bool verbose;
@@ -93,6 +90,7 @@ static X509 *load_cert_pkcs11(const char *cert_src)
 	}
 	OSSL_STORE_close(store);
 #elif defined(USE_PKCS11_ENGINE)
+		const char *key_pass = getenv("KBUILD_SIGN_PIN");
 		ENGINE *e;
 		struct {
 			const char *cert_id;
@@ -134,10 +132,6 @@ int main(int argc, char **argv)
 	verbose_env = getenv("KBUILD_VERBOSE");
 	if (verbose_env && strchr(verbose_env, '1'))
 		verbose = true;
-
-#ifdef USE_PKCS11_ENGINE
-	key_pass = getenv("KBUILD_SIGN_PIN");
-#endif
 
 	if (argc != 3)
 		format();

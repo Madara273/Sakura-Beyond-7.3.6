@@ -115,3 +115,7 @@ obj-$(CONFIG_NET)	+= net/
 obj-y			+= virt/
 obj-y			+= $(ARCH_DRIVERS)
 obj-$(CONFIG_DRM_HEADER_TEST)	+= include/
+
+include $(srctree)/arch/arm64/Kbuild.qti
+
+obj-y += techpack/

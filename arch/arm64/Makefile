@@ -178,6 +178,10 @@ KBUILD_IMAGE	:= $(boot)/vmlinuz.efi
 endif
 
 all:	$(notdir $(KBUILD_IMAGE))
+all:	dtb.img dtbo.img
+
+PHONY += dtb.img dtbo.img
+dtb.img dtbo.img: dtbs
 
 image.fit: dtbs
 
@@ -242,3 +246,7 @@ define archhelp
   echo  '                  (distribution) /sbin/installkernel or'
   echo  '                  install to $$(INSTALL_PATH) and run lilo'
 endef
+
+ifeq ($(CONFIG_ARCH_LAHAINA),y)
+dtstree := arch/arm64/boot/dts/vendor
+endif
