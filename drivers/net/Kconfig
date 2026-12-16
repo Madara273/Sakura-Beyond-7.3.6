@@ -510,6 +510,8 @@ source "drivers/net/ethernet/Kconfig"
 source "drivers/net/fddi/Kconfig"
 
 source "drivers/net/ipa/Kconfig"
+source "techpack/dataipa/Kconfig"
+source "techpack/datarmnet/Kconfig"
 
 source "drivers/net/phy/Kconfig"
 
