@@ -47,8 +47,8 @@ trap 'find "$stage" -depth -delete' EXIT
 git -C "$template" archive "$revision" LICENSE META-INF anykernel.sh banner tools |
     tar -xf - -C "$stage"
 if ! "$original_template"; then
-    # Keep the ROM's fstab and restrict this package to the requested board.
-    sed -Ei '/^device\.name([3-9]|10)=/d; s/^kernel.string=.*/kernel.string=Sakura-6.12-lemonadep/; s/^kernel.compiler=.*/kernel.compiler=Android Clang/; s/^supported.versions=.*/supported.versions=/' "$stage/anykernel.sh"
+    # Keep the device check aligned with the retail OnePlus 9 and 9 Pro overlays.
+    sed -Ei '/^device\.name([34789]|10)=/d; s/^kernel.string=.*/kernel.string=Sakura-6.12/; s/^kernel.compiler=.*/kernel.compiler=Android Clang/; s/^supported.versions=.*/supported.versions=/' "$stage/anykernel.sh"
 fi
 install -m644 "$assets/Image" "$assets/dtbo.img" "$stage/"
 install -m644 "$assets/dtb.img" "$stage/dtb"
