@@ -207,3 +207,8 @@ Here is an example workflow for AutoFDO kernel:
    (Note CONFIG_AUTOFDO_CLANG needs to be enabled)::
 
       $ make LLVM=1 CLANG_AUTOFDO_PROFILE=<profile_file>
+
+   An LLD symbol ordering file can also be supplied with
+   ``CLANG_AUTOFDO_ORDER=/absolute/path/to/order_file``. Set
+   ``CLANG_AUTOFDO_ORDER_NO_WARN=1`` to suppress symbol ordering warnings
+   for a list that intentionally names symbols absent from this build.

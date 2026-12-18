@@ -28,4 +28,13 @@ ifdef CONFIG_LTO_CLANG_THIN
   KBUILD_LDFLAGS += $(call ld-option,-plugin-opt=-function-splitting=all,-plugin-opt=-split-machine-functions)
 endif
 
+ifdef CONFIG_LD_IS_LLD
+  ifdef CLANG_AUTOFDO_ORDER
+    LDFLAGS_vmlinux += --symbol-ordering-file=$(CLANG_AUTOFDO_ORDER)
+    ifneq ($(filter y 1,$(CLANG_AUTOFDO_ORDER_NO_WARN)),)
+      LDFLAGS_vmlinux += --no-warn-symbol-ordering
+    endif
+  endif
+endif
+
 export CFLAGS_AUTOFDO_CLANG RUSTFLAGS_AUTOFDO_CLANG
