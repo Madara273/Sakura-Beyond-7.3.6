@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Keep Techpack modules local when another kernel is checked out alongside this one.
+soong_namespace {}
