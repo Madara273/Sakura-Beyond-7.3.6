@@ -3,3 +3,4 @@ subdir-ccflags-y += -I$(srctree)/include/qti -I$(srctree)/include
 obj-$(CONFIG_OPLUS_SYSTEM_KERNEL) += system/
 obj-$(CONFIG_OPLUS_DEVICE_IFNO) += device_info/
 obj-$(CONFIG_OPLUS_FEATURE_SENSOR_CFG) += sensor/
+obj-$(CONFIG_OPLUS_RF_CABLE) += rf-cable.o
