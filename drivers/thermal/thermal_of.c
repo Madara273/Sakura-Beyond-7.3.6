@@ -87,6 +87,9 @@ static int thermal_of_populate_trip(struct device_node *np,
 	}
 
 	trip->flags = THERMAL_TRIP_FLAG_RW_TEMP;
+	/* The vendor thermal engine programs both cooling thresholds. */
+	if (trip->type == THERMAL_TRIP_ACTIVE || trip->type == THERMAL_TRIP_PASSIVE)
+		trip->flags |= THERMAL_TRIP_FLAG_RW_HYST;
 
 	trip->priv = np;
 
