@@ -177,6 +177,11 @@
 };
 
 &soc {
+	oplus_sim_detect {
+		compatible = "oplus, sim_detect";
+		Hw,sim_det = "modem_det";
+	};
+
 	rf_cable: oem-rf-cable {
 		compatible = "oem,rf_cable";
 		cable-gpios = <&tlmm 165 GPIO_ACTIVE_HIGH>;
