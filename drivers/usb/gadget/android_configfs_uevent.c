@@ -144,8 +144,25 @@ ATTRIBUTE_GROUPS(android_usb);
 
 static struct class android_usb_class = {
 	.name = "android_usb",
-	.dev_groups = android_usb_groups,
 };
+
+struct device *android_usb_create_function_device(const char *name, void *data)
+{
+	struct device *parent, *dev;
+	unsigned long flags;
+
+	spin_lock_irqsave(&opts_lock, flags);
+	parent = android_opts ? get_device(android_opts->dev) : NULL;
+	spin_unlock_irqrestore(&opts_lock, flags);
+	if (!parent)
+		return ERR_PTR(-ENODEV);
+
+	dev = device_create(&android_usb_class, parent, 0, data, "%s", name);
+	put_device(parent);
+
+	return dev;
+}
+EXPORT_SYMBOL_GPL(android_usb_create_function_device);
 
 int android_class_create(void)
 {
@@ -173,8 +190,9 @@ int android_device_create(struct android_uevent_opts *opts)
 	if (opts->device_id < 0)
 		return opts->device_id;
 
-	dev = device_create(&android_usb_class, NULL, MKDEV(0, 0),
-			       opts, "android%d", opts->device_id);
+	dev = device_create_with_groups(&android_usb_class, NULL, MKDEV(0, 0),
+					opts, android_usb_groups, "android%d",
+					opts->device_id);
 
 	spin_lock_irqsave(&opts_lock, flags);
 	if (IS_ERR(dev)) {

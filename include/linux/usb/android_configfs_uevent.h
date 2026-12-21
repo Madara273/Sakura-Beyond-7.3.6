@@ -10,6 +10,8 @@
 #include <linux/workqueue.h>
 #include <linux/mutex.h>
 
+struct device *android_usb_create_function_device(const char *name, void *data);
+
 struct android_uevent_opts {
 	struct device *dev;
 	int device_id;
