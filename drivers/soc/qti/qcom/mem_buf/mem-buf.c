@@ -4,6 +4,7 @@
  * Copyright (c) 2022-2025 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/anon_inodes.h>
 #include <linux/cdev.h>
 #include <linux/debugfs.h>
 #include <linux/file.h>
@@ -16,6 +17,7 @@
 #include <linux/of.h>
 #include <linux/mem-buf-altmap.h>
 #include <linux/gunyah/gh_vm.h>
+#include <soc/qcom/secure_buffer.h>
 #include "mem-buf-gh.h"
 #include "mem-buf-ids.h"
 
@@ -32,6 +34,8 @@ union mem_buf_ioctl_arg {
 	struct mem_buf_share_ioctl_arg share;
 	struct mem_buf_exclusive_owner_ioctl_arg get_ownership;
 	struct mem_buf_get_memparcel_hdl_ioctl_arg get_memparcel_hdl;
+	struct mem_buf_export_ioctl_arg export;
+	struct mem_buf_import_ioctl_arg import;
 };
 
 static bool is_valid_mem_buf_perms(u32 mem_buf_perms)
@@ -105,11 +109,12 @@ out:
 	return ret;
 }
 
-static int mem_buf_lend_user(struct mem_buf_lend_ioctl_arg *uarg, bool is_lend)
+static int mem_buf_lend_user(struct mem_buf_lend_ioctl_arg *uarg, bool is_lend,
+			     struct dma_buf *dmabuf)
 {
+	bool lookup = !dmabuf;
 	int *vmids, *perms;
 	int ret;
-	struct dma_buf *dmabuf;
 	struct mem_buf_lend_kernel_arg karg = {0};
 
 	if (!uarg->nr_acl_entries || !uarg->acl_list ||
@@ -117,9 +122,11 @@ static int mem_buf_lend_user(struct mem_buf_lend_ioctl_arg *uarg, bool is_lend)
 	    uarg->reserved0 || uarg->reserved1 || uarg->reserved2)
 		return -EINVAL;
 
-	dmabuf = dma_buf_get(uarg->dma_buf_fd);
-	if (IS_ERR(dmabuf))
-		return PTR_ERR(dmabuf);
+	if (lookup) {
+		dmabuf = dma_buf_get(uarg->dma_buf_fd);
+		if (IS_ERR(dmabuf))
+			return PTR_ERR(dmabuf);
+	}
 
 	ret = mem_buf_acl_to_vmid_perms_list(uarg->nr_acl_entries,
 			(void *)uarg->acl_list, &vmids, &perms);
@@ -145,7 +152,8 @@ err_lend:
 	kfree(perms);
 	kfree(vmids);
 err_acl:
-	dma_buf_put(dmabuf);
+	if (lookup)
+		dma_buf_put(dmabuf);
 	return ret;
 }
 
@@ -212,10 +220,145 @@ put_dma_buf:
 	return ret;
 }
 
+/*
+ * MEM_BUF_IOC_EXPORT and MEM_BUF_IOC_IMPORT are the 5.4 interface that the
+ * SM8350 display HAL still uses. Export lends a dma-buf to the VMs in the ACL
+ * and returns an fd that owns the loan: closing it takes the memory back.
+ * Import retrieves memory that the primary VM lent to this VM.
+ */
+static int mem_buf_export_release(struct inode *inode, struct file *filp)
+{
+	struct dma_buf *dmabuf = filp->private_data;
+	int ret;
+
+	ret = mem_buf_reclaim(dmabuf);
+	if (ret) {
+		/* The memory still belongs to the other VMs: never free it. */
+		pr_err_ratelimited("%s: reclaim failed: %d, buffer kept\n",
+				   __func__, ret);
+		return ret;
+	}
+	dma_buf_put(dmabuf);
+	return 0;
+}
+
+static const struct file_operations mem_buf_export_fops = {
+	.release = mem_buf_export_release,
+};
+
+static int mem_buf_export_user(struct mem_buf_export_ioctl_arg *uarg,
+			       struct file **result)
+{
+	struct mem_buf_lend_ioctl_arg lend = {
+		.dma_buf_fd = uarg->dma_buf_fd,
+		.nr_acl_entries = uarg->nr_acl_entries,
+		.acl_list = uarg->acl_list,
+		.reserved0 = uarg->reserved0,
+		.reserved1 = uarg->reserved1,
+		.reserved2 = uarg->reserved2,
+	};
+	struct dma_buf *dmabuf;
+	struct file *export_filp;
+	int ret, fd;
+
+	if (!(mem_buf_capability & MEM_BUF_CAP_SUPPLIER))
+		return -EOPNOTSUPP;
+
+	/* This reference belongs to the export fd. */
+	dmabuf = dma_buf_get(uarg->dma_buf_fd);
+	if (IS_ERR(dmabuf))
+		return PTR_ERR(dmabuf);
+
+	ret = mem_buf_lend_user(&lend, true, dmabuf);
+	if (ret)
+		goto put_dmabuf;
+
+	if (lend.memparcel_hdl > U32_MAX) {
+		ret = -EOVERFLOW;
+		goto reclaim;
+	}
+
+	fd = get_unused_fd_flags(O_CLOEXEC);
+	if (fd < 0) {
+		ret = fd;
+		goto reclaim;
+	}
+
+	export_filp = anon_inode_getfile("membuf", &mem_buf_export_fops, dmabuf,
+					 O_RDWR);
+	if (IS_ERR(export_filp)) {
+		put_unused_fd(fd);
+		ret = PTR_ERR(export_filp);
+		goto reclaim;
+	}
+	*result = export_filp;
+
+	uarg->export_fd = fd;
+	uarg->memparcel_hdl = lend.memparcel_hdl;
+	return 0;
+
+reclaim:
+	if (mem_buf_reclaim(dmabuf))
+		return ret;
+put_dmabuf:
+	dma_buf_put(dmabuf);
+	return ret;
+}
+
+static int mem_buf_import_user(struct mem_buf_import_ioctl_arg *uarg,
+			       struct file **result)
+{
+	struct mem_buf_retrieve_kernel_arg karg = {0};
+	struct dma_buf *dmabuf;
+	int *vmids, *perms;
+	int ret, fd;
+
+	if (!(mem_buf_capability & MEM_BUF_CAP_CONSUMER))
+		return -EOPNOTSUPP;
+
+	if (!uarg->nr_acl_entries || !uarg->acl_list ||
+	    uarg->nr_acl_entries > MEM_BUF_MAX_NR_ACL_ENTS ||
+	    uarg->reserved0 || uarg->reserved1 || uarg->reserved2)
+		return -EINVAL;
+
+	ret = mem_buf_acl_to_vmid_perms_list(uarg->nr_acl_entries,
+			(void __user *)uarg->acl_list, &vmids, &perms);
+	if (ret)
+		return ret;
+
+	karg.sender_vmid = VMID_HLOS;
+	karg.nr_acl_entries = uarg->nr_acl_entries;
+	karg.vmids = vmids;
+	karg.perms = perms;
+	karg.memparcel_hdl = uarg->memparcel_hdl;
+	karg.fd_flags = O_CLOEXEC;
+
+	dmabuf = mem_buf_retrieve(&karg);
+	if (IS_ERR(dmabuf)) {
+		ret = PTR_ERR(dmabuf);
+		goto free_acl;
+	}
+
+	fd = get_unused_fd_flags(O_CLOEXEC);
+	if (fd < 0) {
+		dma_buf_put(dmabuf);
+		ret = fd;
+		goto free_acl;
+	}
+	*result = dmabuf->file;
+	uarg->dma_buf_import_fd = fd;
+
+free_acl:
+	kfree(perms);
+	kfree(vmids);
+	return ret;
+}
+
 static long mem_buf_dev_ioctl(struct file *filp, unsigned int cmd,
 			      unsigned long arg)
 {
-	int fd;
+	struct file *new_file = NULL;
+	int fd = -1;
 	unsigned int dir = _IOC_DIR(cmd);
 	union mem_buf_ioctl_arg ioctl_arg;
 
@@ -250,7 +393,7 @@ static long mem_buf_dev_ioctl(struct file *filp, unsigned int cmd,
 		struct mem_buf_lend_ioctl_arg *lend = &ioctl_arg.lend;
 		int ret;
 
-		ret = mem_buf_lend_user(lend, true);
+		ret = mem_buf_lend_user(lend, true, NULL);
 		if (ret)
 			return ret;
 
@@ -285,7 +428,7 @@ static long mem_buf_dev_ioctl(struct file *filp, unsigned int cmd,
 
 		/* The two formats are currently identical */
 		ret = mem_buf_lend_user((struct mem_buf_lend_ioctl_arg *)share,
-					 false);
+					 false, NULL);
 		if (ret)
 			return ret;
 
@@ -315,15 +458,40 @@ static long mem_buf_dev_ioctl(struct file *filp, unsigned int cmd,
 		break;
 	}
 
+	case MEM_BUF_IOC_EXPORT:
+	{
+		int ret = mem_buf_export_user(&ioctl_arg.export, &new_file);
+
+		if (ret)
+			return ret;
+		fd = ioctl_arg.export.export_fd;
+		break;
+	}
+	case MEM_BUF_IOC_IMPORT:
+	{
+		int ret = mem_buf_import_user(&ioctl_arg.import, &new_file);
+
+		if (ret)
+			return ret;
+		fd = ioctl_arg.import.dma_buf_import_fd;
+		break;
+	}
+
 	default:
 		return -ENOTTY;
 	}
 
-	if (dir & _IOC_READ) {
-		if (copy_to_user((void __user *)arg, &ioctl_arg,
-				 _IOC_SIZE(cmd)))
-			return -EFAULT;
+	if ((dir & _IOC_READ) &&
+	    copy_to_user((void __user *)arg, &ioctl_arg, _IOC_SIZE(cmd))) {
+		if (new_file) {
+			put_unused_fd(fd);
+			fput(new_file);
+		}
+		return -EFAULT;
 	}
+
+	if (new_file)
+		fd_install(fd, new_file);
 
 	return 0;
 }
