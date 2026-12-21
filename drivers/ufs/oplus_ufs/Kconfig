@@ -1,0 +1,5 @@
+config OPLUS_FEATURE_UFS_DRIVER
+	bool "Oplus UFS device information"
+	depends on SCSI_UFSHCD=y && OPLUS_DEVICE_IFNO=y
+	help
+	  Publishes the UFS part and firmware version in /proc/devinfo.
