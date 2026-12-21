@@ -1548,6 +1548,9 @@ ifdef HEADER_ARCH
 else
 	$(Q)$(MAKE) $(hdr-inst)=include/uapi
 	$(Q)$(MAKE) $(hdr-inst)=arch/$(SRCARCH)/include/uapi
+	$(Q)$(MAKE) $(hdr-inst)=techpack/audio/include/uapi dst=usr/include/audio
+	$(Q)$(MAKE) $(hdr-inst)=techpack/camera/include/uapi
+	$(Q)$(MAKE) $(hdr-inst)=techpack/display/include/uapi
 endif
 
 ifdef CONFIG_HEADERS_INSTALL
