@@ -578,7 +578,7 @@ kernel_build(
         "arch/arm64/boot/dtbo.img",
     ],
     arch = "arm64",
-    defconfig = "arch/arm64/configs/lemonadep_defconfig",
+    defconfig = "arch/arm64/configs/sakura-beyond_defconfig",
     make_goals = ["Image", "dtb.img", "dtbo.img"],
     makefile = ":Makefile",
 )

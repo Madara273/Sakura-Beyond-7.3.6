@@ -172,7 +172,7 @@ FINAL_KERNEL_BUILD_PARA="ARCH=$TARGET_ARCH \
 
 # ----  Defconfig parameters ----
 DEFCONFIG_PATH=arch/arm64/configs
-DEFCONFIG_NAME="lemonadep_defconfig"
+DEFCONFIG_NAME="sakura-beyond_defconfig"
 
 # ---- Time parameters ----
 START_SEC=$(date +%s)
