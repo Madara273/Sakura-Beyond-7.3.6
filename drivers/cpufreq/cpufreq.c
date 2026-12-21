@@ -52,6 +52,7 @@ static LIST_HEAD(cpufreq_governor_list);
 	list_for_each_entry(__governor, &cpufreq_governor_list, governor_list)
 
 static char default_governor[CPUFREQ_NAME_LEN];
+static char preferred_governor[CPUFREQ_NAME_LEN];
 
 /*
  * The "cpufreq driver" - the arch- or hardware-dependent low
@@ -644,6 +645,9 @@ static struct cpufreq_governor *get_governor(const char *str_governor)
 	struct cpufreq_governor *t;
 
 	mutex_lock(&cpufreq_governor_mutex);
+	if (!str_governor)
+		str_governor = preferred_governor[0] ? preferred_governor :
+			       default_governor;
 	t = find_governor(str_governor);
 	if (!t)
 		goto unlock;
@@ -1129,7 +1133,7 @@ static int cpufreq_init_policy(struct cpufreq_policy *policy)
 			pr_debug("Restoring governor %s for cpu %d\n",
 				 gov->name, policy->cpu);
 		} else {
-			gov = get_governor(default_governor);
+			gov = get_governor(NULL);
 		}
 
 		if (!gov) {
@@ -3056,6 +3060,48 @@ void cpufreq_unregister_driver(struct cpufreq_driver *driver)
 	cpus_read_unlock();
 }
 EXPORT_SYMBOL_GPL(cpufreq_unregister_driver);
+
+/**
+ * cpufreq_use_governor - Make @governor the default and switch to it.
+ * @governor: registered governor that was not available yet when the policies
+ *	      were created.
+ *
+ * Only policies that still run the old default governor are switched.
+ */
+void cpufreq_use_governor(struct cpufreq_governor *governor)
+{
+	struct cpufreq_policy *policy;
+	char old[CPUFREQ_NAME_LEN];
+	unsigned int cpu;
+
+	if (!try_module_get(governor->owner))
+		return;
+
+	mutex_lock(&cpufreq_governor_mutex);
+	strscpy(old, preferred_governor[0] ? preferred_governor :
+		default_governor, sizeof(old));
+	strscpy(preferred_governor, governor->name, sizeof(preferred_governor));
+	mutex_unlock(&cpufreq_governor_mutex);
+
+	cpus_read_lock();
+	for_each_online_cpu(cpu) {
+		policy = cpufreq_cpu_get(cpu);
+		if (!policy)
+			continue;
+
+		down_write(&policy->rwsem);
+		if (cpu == policy->cpu && !policy_is_inactive(policy) &&
+		    policy->governor &&
+		    !strncasecmp(old, policy->governor->name, CPUFREQ_NAME_LEN) &&
+		    cpufreq_set_policy(policy, governor, CPUFREQ_POLICY_UNKNOWN))
+			pr_err("cpu%u: cannot switch to %s\n", cpu, governor->name);
+		up_write(&policy->rwsem);
+		cpufreq_cpu_put(policy);
+	}
+	cpus_read_unlock();
+	module_put(governor->owner);
+}
+EXPORT_SYMBOL_GPL(cpufreq_use_governor);
 
 static int __init cpufreq_core_init(void)
 {
