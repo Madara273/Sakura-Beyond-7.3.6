@@ -6,6 +6,7 @@
 
 #define pr_fmt(fmt) "qcom-dcvs: " fmt
 
+#include <linux/bitops.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/init.h>
@@ -15,6 +16,7 @@
 #include <linux/mutex.h>
 #include <linux/interrupt.h>
 #include <linux/slab.h>
+#include <linux/workqueue.h>
 #include <linux/of.h>
 #include <linux/of_fdt.h>
 #include <linux/of_address.h>
@@ -54,6 +56,7 @@ struct dcvs_voter {
 struct qcom_dcvs_data {
 	struct kobject		kobj;
 	struct dcvs_hw		*hw_devs[NUM_DCVS_HW_TYPES];
+	unsigned long		boot_boost_pending;
 	u32			num_hw;
 	u32			num_inited_hw;
 	bool			inited;
@@ -109,20 +112,14 @@ static ssize_t store_##name(struct kobject *kobj,			\
 	return count;							\
 }									\
 
-static ssize_t store_boost_freq(struct kobject *kobj,
-			struct attribute *attr, const char *buf,
-			size_t count)
+static int set_boost_freq(struct dcvs_hw *hw, unsigned int val, bool boot_expiry)
 {
 	int ret;
-	unsigned int val;
-	struct dcvs_hw *hw = to_dcvs_hw(kobj);
 	struct dcvs_path *path;
 	struct dcvs_voter *voter;
 	struct dcvs_freq new_freq;
+	bool pending;
 
-	ret = kstrtouint(buf, 10, &val);
-	if (ret < 0)
-		return ret;
 	if (val > hw->hw_max_freq)
 		return -EINVAL;
 	/* boost_freq only supported on hw with slow path */
@@ -131,10 +128,14 @@ static ssize_t store_boost_freq(struct kobject *kobj,
 		return -EPERM;
 
 	val = max(val, hw->hw_min_freq);
-	hw->boost_freq = val;
-
 	/* must re-aggregate votes to get new freq after boost update */
 	mutex_lock(&path->voter_lock);
+	pending = test_and_clear_bit(hw->type, &dcvs_data->boot_boost_pending);
+	if (boot_expiry && !pending) {
+		mutex_unlock(&path->voter_lock);
+		return 0;
+	}
+	hw->boost_freq = val;
 	new_freq.ib = new_freq.ab = 0;
 	new_freq.hw_type = hw->type;
 	list_for_each_entry(voter, &path->voter_list, node) {
@@ -152,7 +153,22 @@ static ssize_t store_boost_freq(struct kobject *kobj,
 	trace_qcom_dcvs_boost(hw->type, path->type, hw->boost_freq,
 				new_freq.ib, new_freq.ab);
 
-	return count;
+	return 0;
+}
+
+static ssize_t store_boost_freq(struct kobject *kobj,
+			struct attribute *attr, const char *buf,
+			size_t count)
+{
+	int ret;
+	unsigned int val;
+
+	ret = kstrtouint(buf, 10, &val);
+	if (ret < 0)
+		return ret;
+	ret = set_boost_freq(to_dcvs_hw(kobj), val, false);
+
+	return ret ? ret : count;
 }
 
 static ssize_t show_cur_freq(struct kobject *kobj,
@@ -593,6 +609,22 @@ struct device_node *qcom_dcvs_get_ddr_child_node(
 }
 EXPORT_SYMBOL_GPL(qcom_dcvs_get_ddr_child_node);
 
+#define BOOT_BOOST_MS	(60 * MSEC_PER_SEC)
+
+/* Drop the temporary floor unless userspace has already chosen one. */
+static void dcvs_boot_boost_end(struct work_struct *work)
+{
+	struct dcvs_hw *hw;
+	int i;
+
+	for (i = 0; i < NUM_DCVS_HW_TYPES; i++) {
+		hw = dcvs_data->hw_devs[i];
+		if (hw && hw->dcvs_paths[DCVS_SLOW_PATH])
+			set_boost_freq(hw, hw->hw_min_freq, true);
+	}
+}
+static DECLARE_DELAYED_WORK(boot_boost_work, dcvs_boot_boost_end);
+
 static bool qcom_dcvs_hw_and_paths_inited(void)
 {
 	int i;
@@ -838,6 +870,7 @@ static int qcom_dcvs_path_probe(struct platform_device *pdev)
 	/* start slow paths with boost_freq = max_freq for better boot perf */
 	if (path->type == DCVS_SLOW_PATH) {
 		hw->boost_freq = hw->hw_max_freq;
+		set_bit(hw->type, &dcvs_data->boot_boost_pending);
 		new_freqs[hw->type].ib = hw->hw_max_freq;
 		new_freqs[hw->type].ab = 0;
 		new_freqs[hw->type].hw_type = hw->type;
@@ -849,8 +882,11 @@ static int qcom_dcvs_path_probe(struct platform_device *pdev)
 	hw->dcvs_paths[path_type] = path;
 	hw->num_inited_paths++;
 
-	if (qcom_dcvs_hw_and_paths_inited())
+	if (!dcvs_data->inited && qcom_dcvs_hw_and_paths_inited()) {
 		dcvs_data->inited = true;
+		schedule_delayed_work(&boot_boost_work,
+				      msecs_to_jiffies(BOOT_BOOST_MS));
+	}
 
 	return ret;
 }
@@ -918,7 +954,19 @@ static struct platform_driver qcom_dcvs_driver = {
 		.suppress_bind_attrs = true,
 	},
 };
-module_platform_driver(qcom_dcvs_driver);
+
+static int __init qcom_dcvs_init(void)
+{
+	return platform_driver_register(&qcom_dcvs_driver);
+}
+module_init(qcom_dcvs_init);
+
+static void __exit qcom_dcvs_exit(void)
+{
+	disable_delayed_work_sync(&boot_boost_work);
+	platform_driver_unregister(&qcom_dcvs_driver);
+}
+module_exit(qcom_dcvs_exit);
 
 MODULE_DESCRIPTION("QCOM DCVS Driver");
 MODULE_LICENSE("GPL");
