@@ -13,6 +13,13 @@
  * OnePlus 5.4 leaves the fixed SoC limiter disabled.
  * PMIC voltage and current limits use separate sensors.
  */
+&qupv3_se13_i2c {
+	/* GPIO 50 is wired to the upper alert slider Hall sensor. */
+	nq@64 {
+		status = "disabled";
+	};
+};
+
 &bcl_soc {
 	status = "disabled";
 };
