@@ -64,6 +64,7 @@ static DEFINE_SPINLOCK(suspend_lock);
 static u64 suspend_time;
 static u64 suspend_start;
 static unsigned long acc_total, acc_relative_busy;
+static unsigned int adrenoboost;
 
 /*
  * Returns GPU suspend time in millisecond.
@@ -161,10 +162,34 @@ static DEVICE_ATTR_RO(gpu_load);
 static DEVICE_ATTR_RO(suspend_time);
 static DEVICE_ATTR_RW(mod_percent);
 
+static ssize_t adrenoboost_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", READ_ONCE(adrenoboost));
+}
+
+static ssize_t adrenoboost_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	unsigned int val;
+	int ret;
+
+	ret = kstrtouint(buf, 0, &val);
+	if (ret)
+		return ret;
+	if (val > 3)
+		return -EINVAL;
+	WRITE_ONCE(adrenoboost, val);
+	return count;
+}
+
+static DEVICE_ATTR_RW(adrenoboost);
+
 static const struct device_attribute *adreno_tz_attr_list[] = {
 		&dev_attr_gpu_load,
 		&dev_attr_suspend_time,
 		&dev_attr_mod_percent,
+		&dev_attr_adrenoboost,
 		NULL
 };
 
@@ -355,6 +380,7 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	struct devfreq_dev_status *stats = &devfreq->last_status;
 	int val, level = 0;
 	int context_count = 0;
+	unsigned int boost;
 	u64 busy_time;
 
 	if (!priv)
@@ -377,7 +403,11 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	/* busy_time should not go over total_time */
 	stats->busy_time = min_t(u64, busy_time, stats->total_time);
 
-	priv->bin.busy_time += stats->busy_time;
+	boost = READ_ONCE(adrenoboost);
+	busy_time = priv->bin.busy_time + stats->busy_time;
+	if (boost && busy_time >= MIN_BUSY)
+		busy_time += stats->busy_time * (boost * 3 / 2);
+	priv->bin.busy_time = min_t(u64, busy_time, priv->bin.total_time);
 
 	if (stats->private_data)
 		context_count =  *((int *)stats->private_data);
