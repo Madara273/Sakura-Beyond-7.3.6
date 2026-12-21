@@ -152,7 +152,3 @@ obj-$(CONFIG_TMPFS_QUOTA) += shmem_quota.o
 obj-$(CONFIG_LAZY_MMU_MODE_KUNIT_TEST) += tests/lazy_mmu_mode_kunit.o
 obj-$(CONFIG_MEM_ALLOC_PROFILING) += alloc_tag.o
 obj-$(CONFIG_PT_RECLAIM) += pt_reclaim.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out zsmalloc.o,$(obj-y))
-obj-m := $(filter-out zsmalloc.o,$(obj-m))
