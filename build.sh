@@ -85,7 +85,8 @@ case ${1:-} in
 			'Usage: ./build.sh [jobs]          Select Make or Bazel interactively' \
 			'       ./build.sh --bazel [jobs]  Set up Kleaf and build without prompts' \
 			'Set KLEAF_WORKSPACE to override the default ../LEMONADEP_KLEAF.' \
-			'Bazel writes the boot images and AnyKernel3 ZIP to out/lemonadep/dist in that workspace.'
+			'Bazel writes the boot images and AnyKernel3 ZIP to out/lemonadep/dist in that workspace.' \
+			'For Make, set CLANG_AUTOFDO_PROFILE to use another sample profile or set it empty to disable profiling.'
 		exit 0 ;;
 esac
 
@@ -578,6 +579,17 @@ setup_toolchains() {
 
 # ---- Kernel compilation function ----
 compile_kernel() {
+	local profile="${CLANG_AUTOFDO_PROFILE-$KERNEL_DIR/gki/aarch64/afdo/kernel.afdo}"
+
+	if [[ -n "$profile" ]]; then
+		if [[ ! -f "$profile" || ! -r "$profile" ]]; then
+			printf 'Cannot read AutoFDO profile: %s\n' "$profile" >&2
+			return 1
+		fi
+		profile=$(realpath -- "$profile") || return 1
+	fi
+	export CLANG_AUTOFDO_PROFILE="$profile"
+
 	export PATH="$KERNEL_DIR/../Madara-Built/NEUTRON/bin:$PATH"
 	export CLANG_TRIPLE="$TARGET_CROSS_COMPILE"
 	export CROSS_COMPILE="$TARGET_CROSS_COMPILE"
