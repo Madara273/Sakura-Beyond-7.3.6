@@ -1,0 +1,5 @@
+config OPLUS_FEATURE_CPUFREQ_BOUNCING
+	bool "Oplus CPU frequency bouncing"
+	depends on CPU_FREQ
+	help
+	  Temporarily cap CPU frequency after sustained high frequency use.

@@ -7,6 +7,8 @@
  */
 #include <uapi/linux/sched/types.h>
 #include "sched.h"
+#include <linux/cpufreq_bouncing/cpufreq_bouncing.h>
+#include <trace/hooks/sched.h>
 
 #define IOWAIT_BOOST_MIN	(SCHED_CAPACITY_SCALE / 8)
 
@@ -219,6 +221,7 @@ static unsigned int get_next_freq(struct sugov_policy *sg_policy,
 	freq = get_capacity_ref_freq(policy);
 	freq = map_util_freq(util, freq, max);
 
+	freq = cb_cap(policy, freq);
 	if (freq == sg_policy->cached_raw_freq && !sg_policy->need_freq_update)
 		return sg_policy->next_freq;
 
@@ -422,13 +425,16 @@ static inline bool sugov_update_single_common(struct sugov_cpu *sg_cpu,
 					      unsigned int flags)
 {
 	unsigned long boost;
+	struct sugov_policy *sg_policy = sg_cpu->sg_policy;
 
 	sugov_iowait_boost(sg_cpu, time, flags);
 	sg_cpu->last_update = time;
 
 	ignore_dl_rate_limit(sg_cpu);
+	if (cb_update(sg_policy->policy, time))
+		sg_policy->need_freq_update = true;
 
-	if (!sugov_should_update_freq(sg_cpu->sg_policy, time))
+	if (!sugov_should_update_freq(sg_policy, time))
 		return false;
 
 	boost = sugov_iowait_apply(sg_cpu, time, max_cap);
@@ -546,6 +552,8 @@ sugov_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 	sg_cpu->last_update = time;
 
 	ignore_dl_rate_limit(sg_cpu);
+	if (cb_update(sg_policy->policy, time))
+		sg_policy->need_freq_update = true;
 
 	if (sugov_should_update_freq(sg_policy, time)) {
 		next_f = sugov_next_freq_shared(sg_cpu, time);

@@ -14,6 +14,7 @@ config OPLUS_SYSTEM_KERNEL_QCOM
 
 source "drivers/soc/oplus/system/Kconfig"
 source "drivers/soc/oplus/device_info/Kconfig"
+source "drivers/soc/oplus/cpufreq_bouncing/Kconfig"
 
 config OPLUS_FEATURE_SENSOR_CFG
 	bool "Oplus sensor configuration in shared memory"
