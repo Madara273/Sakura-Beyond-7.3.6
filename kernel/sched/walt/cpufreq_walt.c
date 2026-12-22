@@ -1269,11 +1269,6 @@ static struct cpufreq_governor walt_gov = {
 
 int waltgov_register(void)
 {
-	int ret = cpufreq_register_governor(&walt_gov);
-
-	/* schedutil cannot see the WALT load, so WALT needs its own governor */
-	if (!ret)
-		cpufreq_use_governor(&walt_gov);
-
-	return ret;
+	/* Selectable only, the default governor is the one picked in Kconfig */
+	return cpufreq_register_governor(&walt_gov);
 }
