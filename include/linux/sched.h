@@ -905,6 +905,9 @@ struct task_struct {
 	struct sched_dl_entity		*dl_server;
 #ifdef CONFIG_SCHED_CLASS_EXT
 	struct sched_ext_entity		scx;
+#else
+	/* Prebuilt modules expect the GKI layout, keep the space of scx. */
+	u64				__scx_pad[25];
 #endif
 	const struct sched_class	*sched_class;
 
