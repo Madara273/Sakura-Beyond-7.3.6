@@ -2055,6 +2055,10 @@ static void ufshcd_gate_work(struct work_struct *work)
 	int ret;
 
 	scoped_guard(spinlock_irqsave, &hba->clk_gating.lock) {
+		/* A previous run already gated the clocks. */
+		if (hba->clk_gating.state == CLKS_OFF)
+			return;
+
 		/*
 		 * In case you are here to cancel this work the gating state
 		 * would be marked as REQ_CLKS_ON. In this case save time by
