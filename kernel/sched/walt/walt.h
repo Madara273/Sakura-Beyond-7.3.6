@@ -1280,4 +1280,39 @@ static inline void walt_lockdep_assert(int cond, int cpu, struct task_struct *p)
 #define walt_lockdep_assert_rq(rq, p)			\
 	walt_lockdep_assert_held(&rq->__lock, cpu_of(rq), p)
 
+#ifdef CONFIG_SCHED_CASS
+#include <linux/sched/cass.h>
+
+/* WALT places every task */
+#define WALT_CASS_OFF		0
+/* CASS replaces the energy evaluation of the CPUs that WALT shortlisted */
+#define WALT_CASS_CANDIDATES	1
+/* CASS places every fair task, like in the 5.4 kernel */
+#define WALT_CASS_FULL		2
+
+extern unsigned int sysctl_sched_cass;
+
+static inline unsigned long walt_cass_cpu_util(int cpu)
+{
+	struct walt_rq *wrq = &per_cpu(walt_rq, cpu);
+
+	return READ_ONCE(wrq->walt_stats.cumulative_runnable_avg_scaled);
+}
+
+static inline int walt_cass_select_cpu(struct task_struct *p,
+		const struct cpumask *mask, int prev_cpu, bool sync, bool rt)
+{
+	struct sched_cass_load load = {
+		.task_util = task_util(p),
+		.current_util = task_util(current),
+		.cpu_util = walt_cass_cpu_util,
+	};
+	cpumask_t allowed;
+
+	cpumask_and(&allowed, mask, p->cpus_ptr);
+	cpumask_andnot(&allowed, &allowed, cpu_halt_mask);
+	return sched_cass_select_cpu(p, &allowed, prev_cpu, sync, rt, &load);
+}
+#endif
+
 #endif /* _WALT_H */

@@ -1017,6 +1017,16 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 		goto unlock;
 	}
 
+#ifdef CONFIG_SCHED_CASS
+	/* Keep WALT's candidate filters and explicit boost/packing fast paths. */
+	if (READ_ONCE(sysctl_sched_cass) == WALT_CASS_CANDIDATES) {
+		best_energy_cpu = walt_cass_select_cpu(p, candidates, prev_cpu, sync, false);
+		if (best_energy_cpu >= 0)
+			goto unlock;
+		best_energy_cpu = prev_cpu;
+	}
+#endif
+
 	if (READ_ONCE(p->__state) == TASK_WAKING)
 		delta = task_util(p);
 
@@ -1110,6 +1120,15 @@ walt_select_task_rq_fair(void *unused, struct task_struct *p, int prev_cpu,
 	sync = (wake_flags & WF_SYNC) && !(current->flags & PF_EXITING);
 	sibling_count_hint = p->wake_q_count;
 	p->wake_q_count = 0;
+
+#ifdef CONFIG_SCHED_CASS
+	if (READ_ONCE(sysctl_sched_cass) == WALT_CASS_FULL &&
+	    !(sd_flag & SD_BALANCE_EXEC)) {
+		*target_cpu = walt_cass_select_cpu(p, p->cpus_ptr, prev_cpu, sync, false);
+		if (*target_cpu >= 0)
+			return;
+	}
+#endif
 
 	*target_cpu = walt_find_energy_efficient_cpu(p, prev_cpu, sync, sibling_count_hint);
 }

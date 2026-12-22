@@ -149,6 +149,22 @@ static void walt_rt_energy_aware_wake_cpu(struct task_struct *task, struct cpuma
 			if (lt && !best_cpu_lt)
 				continue;
 
+#ifdef CONFIG_SCHED_CASS
+			if (READ_ONCE(sysctl_sched_cass) != WALT_CASS_OFF &&
+			    best_cpu_lt == lt && *best_cpu >= 0) {
+				cpumask_t pair;
+
+				cpumask_clear(&pair);
+				cpumask_set_cpu(cpu, &pair);
+				cpumask_set_cpu(*best_cpu, &pair);
+				if (walt_cass_select_cpu(task, &pair, task_cpu(task),
+							 false, true) != cpu)
+					continue;
+				cpu_idle_exit_latency = walt_get_idle_exit_latency(cpu_rq(cpu));
+				util_cum = cpu_util_cum(cpu);
+				goto cass_scored;
+			}
+#endif
 			/*
 			 * Either both are sutilable or unsuitable, load takes
 			 * precedence.
@@ -182,6 +198,9 @@ static void walt_rt_energy_aware_wake_cpu(struct task_struct *task, struct cpuma
 					continue;
 			}
 
+#ifdef CONFIG_SCHED_CASS
+cass_scored:
+#endif
 			best_idle_exit_latency = cpu_idle_exit_latency;
 			best_cpu_util_cum = util_cum;
 			best_cpu_util = util;
