@@ -125,8 +125,12 @@ struct msm_hsphy {
 	bool			cable_connected;
 	bool			dpdm_enable;
 
-	int			*param_override_seq;
+	u32			*param_override_seq;
 	int			param_override_seq_cnt;
+	u32			*host_override_seq;
+	int			host_override_seq_cnt;
+	bool			host_tuning_applied;
+	bool			tuning_valid;
 
 	void __iomem		*phy_rcal_reg;
 	u32			rcal_mask;
@@ -568,7 +572,7 @@ static void msm_hsphy_reset(struct msm_hsphy *phy)
 							__func__);
 }
 
-static void hsusb_phy_write_seq(void __iomem *base, u32 *seq, int cnt,
+static void hsusb_phy_write_seq(void __iomem *base, const u32 *seq, int cnt,
 		unsigned long delay)
 {
 	int i;
@@ -580,6 +584,62 @@ static void hsusb_phy_write_seq(void __iomem *base, u32 *seq, int cnt,
 		if (delay)
 			usleep_range(delay, (delay + 2000));
 	}
+}
+
+static void msm_hsphy_apply_tuning(struct msm_hsphy *phy)
+{
+	bool host = (phy->phy.flags & PHY_HOST_MODE) && phy->host_override_seq;
+
+	if (phy->param_override_seq)
+		hsusb_phy_write_seq(phy->base, phy->param_override_seq,
+				    phy->param_override_seq_cnt, 0);
+	if (host)
+		hsusb_phy_write_seq(phy->base, phy->host_override_seq,
+				    phy->host_override_seq_cnt, 0);
+
+	if (phy->pre_emphasis) {
+		u8 val = TXPREEMPAMPTUNE0(phy->pre_emphasis) &
+				TXPREEMPAMPTUNE0_MASK;
+		if (val)
+			msm_usb_write_readback(phy->base,
+				USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X1,
+				TXPREEMPAMPTUNE0_MASK, val);
+	}
+
+	if (phy->txvref_tune0) {
+		u8 val = phy->txvref_tune0 & TXVREFTUNE0_MASK;
+
+		msm_usb_write_readback(phy->base,
+			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X1,
+			TXVREFTUNE0_MASK, val);
+	}
+
+	if (phy->param_ovrd0) {
+		msm_usb_write_readback(phy->base,
+			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X0,
+			PARAM_OVRD_MASK, phy->param_ovrd0);
+	}
+
+	if (phy->param_ovrd1) {
+		msm_usb_write_readback(phy->base,
+			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X1,
+			PARAM_OVRD_MASK, phy->param_ovrd1);
+	}
+
+	if (phy->param_ovrd2) {
+		msm_usb_write_readback(phy->base,
+			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X2,
+			PARAM_OVRD_MASK, phy->param_ovrd2);
+	}
+
+	if (phy->param_ovrd3) {
+		msm_usb_write_readback(phy->base,
+			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X3,
+			PARAM_OVRD_MASK, phy->param_ovrd3);
+	}
+
+	phy->host_tuning_applied = host;
+	phy->tuning_valid = true;
 }
 
 #define EUD_EN2 BIT(0)
@@ -650,51 +710,7 @@ static int msm_hsphy_init(struct usb_phy *uphy)
 	msm_usb_write_readback(phy->base, USB2_PHY_USB_PHY_HS_PHY_CTRL1,
 				VBUSVLDEXT0, VBUSVLDEXT0);
 
-	/* set parameter ovrride  if needed */
-	if (phy->param_override_seq)
-		hsusb_phy_write_seq(phy->base, phy->param_override_seq,
-				phy->param_override_seq_cnt, 0);
-
-	if (phy->pre_emphasis) {
-		u8 val = TXPREEMPAMPTUNE0(phy->pre_emphasis) &
-				TXPREEMPAMPTUNE0_MASK;
-		if (val)
-			msm_usb_write_readback(phy->base,
-				USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X1,
-				TXPREEMPAMPTUNE0_MASK, val);
-	}
-
-	if (phy->txvref_tune0) {
-		u8 val = phy->txvref_tune0 & TXVREFTUNE0_MASK;
-
-		msm_usb_write_readback(phy->base,
-			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X1,
-			TXVREFTUNE0_MASK, val);
-	}
-
-	if (phy->param_ovrd0) {
-		msm_usb_write_readback(phy->base,
-			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X0,
-			PARAM_OVRD_MASK, phy->param_ovrd0);
-	}
-
-	if (phy->param_ovrd1) {
-		msm_usb_write_readback(phy->base,
-			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X1,
-			PARAM_OVRD_MASK, phy->param_ovrd1);
-	}
-
-	if (phy->param_ovrd2) {
-		msm_usb_write_readback(phy->base,
-			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X2,
-			PARAM_OVRD_MASK, phy->param_ovrd2);
-	}
-
-	if (phy->param_ovrd3) {
-		msm_usb_write_readback(phy->base,
-			USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X3,
-			PARAM_OVRD_MASK, phy->param_ovrd3);
-	}
+	msm_hsphy_apply_tuning(phy);
 
 	dev_dbg(uphy->dev, "x0:%08x x1:%08x x2:%08x x3:%08x\n",
 	readl_relaxed(phy->base + USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X0),
@@ -819,6 +835,7 @@ suspend:
 					msm_hsphy_modeled_d0_to_d3(phy);
 					msm_hsphy_enable_clocks(phy, false);
 					msm_hsphy_enable_power(phy, false);
+					phy->tuning_valid = false;
 				}
 			} else {
 				dev_dbg(uphy->dev, "dpdm reg still active.  Keep clocks/ldo ON\n");
@@ -830,6 +847,13 @@ suspend:
 		msm_hsphy_modeled_d3_to_d0(phy);
 		msm_hsphy_enable_power(phy, true);
 		msm_hsphy_enable_clocks(phy, true);
+
+		/* Reapply role tuning after a power loss or role change. */
+		if (phy->host_override_seq && !eud_active &&
+		    (!phy->tuning_valid ||
+		     phy->host_tuning_applied != !!(uphy->flags & PHY_HOST_MODE)))
+			msm_hsphy_apply_tuning(phy);
+
 		phy->suspended = false;
 	}
 
@@ -1093,6 +1117,70 @@ static const struct dev_pm_ops msm_hsphy_pm_ops = {
 	.complete = pm_sleep_ptr(msm_hsphy_pm_complete),
 };
 
+static int msm_hsphy_read_tuning(struct device *dev, const char *property,
+				 u32 **seq, int *count)
+{
+	int n, ret;
+
+	n = of_property_count_u32_elems(dev->of_node, property);
+	if (n <= 0)
+		return 0;
+
+	if (n % 2)
+		return dev_err_probe(dev, -EINVAL, "unpaired values in %s\n",
+				     property);
+
+	*seq = devm_kcalloc(dev, n, sizeof(**seq), GFP_KERNEL);
+	if (!*seq)
+		return -ENOMEM;
+
+	ret = of_property_read_u32_array(dev->of_node, property, *seq, n);
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to read %s\n", property);
+
+	*count = n;
+	return 0;
+}
+
+static int msm_hsphy_read_host_tuning(struct msm_hsphy *phy)
+{
+	struct device *dev = phy->phy.dev;
+	int i, j, ret;
+
+	ret = msm_hsphy_read_tuning(dev, "qcom,param-override-seq-host",
+				    &phy->host_override_seq,
+				    &phy->host_override_seq_cnt);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < phy->host_override_seq_cnt; i += 2) {
+		u32 offset = phy->host_override_seq[i + 1];
+
+		/*
+		 * Only the live parameter override registers can change when
+		 * switching roles. Each must have a device value to restore.
+		 */
+		if (offset < USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X0 ||
+		    offset > USB2PHY_USB_PHY_PARAMETER_OVERRIDE_X3 ||
+		    !IS_ALIGNED(offset, sizeof(u32)) ||
+		    phy->host_override_seq[i] > PARAM_OVRD_MASK)
+			return dev_err_probe(dev, -EINVAL,
+					     "invalid host PHY override at %#x\n",
+					     offset);
+
+		for (j = 1; j < phy->param_override_seq_cnt; j += 2)
+			if (phy->param_override_seq[j] == offset)
+				break;
+
+		if (j >= phy->param_override_seq_cnt)
+			return dev_err_probe(dev, -EINVAL,
+					     "missing device PHY override at %#x\n",
+					     offset);
+	}
+
+	return 0;
+}
+
 static int msm_hsphy_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -1183,34 +1271,15 @@ static int msm_hsphy_probe(struct platform_device *pdev)
 			return PTR_ERR(phy->phy_reset);
 	}
 
-	phy->param_override_seq_cnt = of_property_count_elems_of_size(
-					dev->of_node,
-					"qcom,param-override-seq",
-					sizeof(*phy->param_override_seq));
-	if (phy->param_override_seq_cnt > 0) {
-		phy->param_override_seq = devm_kcalloc(dev,
-					phy->param_override_seq_cnt,
-					sizeof(*phy->param_override_seq),
-					GFP_KERNEL);
-		if (!phy->param_override_seq)
-			return -ENOMEM;
+	ret = msm_hsphy_read_tuning(dev, "qcom,param-override-seq",
+				    &phy->param_override_seq,
+				    &phy->param_override_seq_cnt);
+	if (ret)
+		goto err_ret;
 
-		if (phy->param_override_seq_cnt % 2) {
-			dev_err(dev, "invalid param_override_seq_len\n");
-			return -EINVAL;
-		}
-
-		ret = of_property_read_u32_array(dev->of_node,
-				"qcom,param-override-seq",
-				phy->param_override_seq,
-				phy->param_override_seq_cnt);
-		if (ret) {
-			dev_err(dev, "qcom,param-override-seq read failed %d\n",
-				ret);
-			return ret;
-		}
-	}
-
+	ret = msm_hsphy_read_host_tuning(phy);
+	if (ret)
+		goto err_ret;
 
 	if (!phy->fw_managed_pwr) {
 		ret = of_property_read_u32_array(dev->of_node, "qcom,vdd-voltage-level",

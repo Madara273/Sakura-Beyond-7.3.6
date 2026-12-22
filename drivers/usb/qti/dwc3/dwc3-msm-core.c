@@ -7671,6 +7671,23 @@ static bool is_m31eUSB2_present(struct dwc3_msm *mdwc)
 	return false;
 }
 
+static void dwc3_msm_update_hs_phy_tuning(struct dwc3_msm *mdwc)
+{
+	struct device_node *node;
+
+	if (!mdwc->hs_phy)
+		return;
+
+	node = mdwc->hs_phy->dev->of_node;
+	/*
+	 * When the controller is already active, a role change may not invoke
+	 * the PHY's runtime resume callback. Refresh tuning before traffic.
+	 */
+	if (of_device_is_compatible(node, "qcom,usb-hsphy-snps-femto") &&
+	    of_property_present(node, "qcom,param-override-seq-host"))
+		usb_phy_set_suspend(mdwc->hs_phy, 0);
+}
+
 /**
  * dwc3_otg_start_host -  helper function for starting/stopping the host
  * controller driver.
@@ -7714,6 +7731,7 @@ static int dwc3_otg_start_host(struct dwc3_msm *mdwc, int on)
 			pm_runtime_set_suspended(mdwc->dev);
 			return ret;
 		}
+		dwc3_msm_update_hs_phy_tuning(mdwc);
 		dbg_event(0xFF, "StrtHost gync",
 			atomic_read(&mdwc->dev->power.usage_count));
 		clk_set_rate(mdwc->core_clk, mdwc->core_clk_rate);
@@ -7954,6 +7972,7 @@ static int dwc3_otg_start_peripheral(struct dwc3_msm *mdwc, int on)
 			flush_work(&dwc->drd_work);
 		dwc3_msm_notify_event(dwc, DWC3_GSI_EVT_BUF_SETUP, 0);
 
+		dwc3_msm_update_hs_phy_tuning(mdwc);
 		dwc3_override_vbus_status(mdwc, true);
 
 		usb_redriver_notify_connect(mdwc->redriver,
