@@ -29,7 +29,7 @@
 #define PANEL_IOCTL_SET_DIMLAYER_HBM	_IOW('o', 0x1f, unsigned int)
 #define PANEL_IOCTL_SET_FP_PRESS	_IOW('o', 0x29, unsigned int)
 #define FOD_PRESS_RETRY_MS		30
-#define FOD_PRESS_RETRIES		6
+#define FOD_PRESS_RETRIES		9
 #define FOD_RELEASE_TIMEOUT_MS		40
 #define FOD_VBLANK_TIMEOUT_MS		70
 
@@ -38,6 +38,21 @@ static struct dsi_display *fod_display;
 static struct kobject *fod_kobj;
 static bool fod_armed;
 static u8 fod_dim_alpha_override;
+
+/* Switch HBM once the matching frame is in panel memory rather than before it. */
+static bool fod_enter_after_frame;
+module_param(fod_enter_after_frame, bool, 0644);
+static bool fod_exit_after_frame;
+module_param(fod_exit_after_frame, bool, 0644);
+
+/*
+ * A press in AOD wakes the display. Wait this long for the dimmed frame before
+ * lighting the panel without it. Zero lights the panel at once.
+ */
+static unsigned int fod_doze_wait_ms = 100;
+module_param(fod_doze_wait_ms, uint, 0644);
+static unsigned long fod_doze_deadline;
+
 static unsigned int fod_press_retries;
 static void oplus_fod_retry_press(struct work_struct *work);
 static void oplus_fod_release_timeout(struct work_struct *work);
@@ -299,6 +314,8 @@ static int oplus_fod_set_hbm(struct dsi_display *display, bool enabled)
 	WRITE_ONCE(panel->fingerprint_hbm_release_pending, false);
 	ret = oplus_fod_set_hbm_locked(display, enabled);
 	mutex_unlock(&panel->panel_lock);
+	if (!ret && enabled)
+		oplus_fod_finish_session(display);
 
 	return ret;
 }
@@ -360,6 +377,47 @@ void oplus_fod_start_session(struct dsi_display *display)
 	mutex_unlock(&panel->panel_lock);
 }
 
+bool oplus_fod_tail_pending(const struct dsi_display *display)
+{
+	return display && display == READ_ONCE(fod_display) &&
+		READ_ONCE(display->panel->fingerprint_hbm_tail_pending);
+}
+
+void oplus_fod_finish_session(struct dsi_display *display)
+{
+	struct dsi_panel *panel;
+	int ret;
+
+	if (!oplus_fod_tail_pending(display))
+		return;
+
+	panel = display->panel;
+	mutex_lock(&panel->panel_lock);
+	ret = dsi_display_clk_ctrl(display->dsi_clk_handle, DSI_ALL_CLKS, DSI_CLK_ON);
+	if (!ret) {
+		ret = dsi_panel_finish_fingerprint_hbm(panel);
+		dsi_display_clk_ctrl(display->dsi_clk_handle, DSI_ALL_CLKS, DSI_CLK_OFF);
+	}
+	if (ret)
+		dev_warn_ratelimited(&display->pdev->dev,
+				     "Could not finish fingerprint HBM setup: %d\n", ret);
+	mutex_unlock(&panel->panel_lock);
+}
+
+bool oplus_fod_enter_after_frame(void)
+{
+	return READ_ONCE(fod_enter_after_frame);
+}
+
+bool oplus_fod_exit_after_frame(const struct dsi_display *display)
+{
+	return READ_ONCE(fod_exit_after_frame) && display &&
+		display == READ_ONCE(fod_display) &&
+		display->panel->bl_config.amb670_curve &&
+		READ_ONCE(display->panel->fingerprint_hbm) &&
+		!READ_ONCE(display->panel->fingerprint_hbm_aod);
+}
+
 void oplus_fod_complete_frame(struct dsi_display *display, bool pressed)
 {
 	if (!display || display != READ_ONCE(fod_display) ||
@@ -371,7 +429,11 @@ void oplus_fod_complete_frame(struct dsi_display *display, bool pressed)
 		oplus_fod_notify(pressed);
 }
 
-void oplus_fod_commit_release(struct dsi_display *display)
+/*
+ * @undimmed: the frame about to be kicked off has no fingerprint dim layer.
+ * HBM must end with that frame, even if userspace has not released it yet.
+ */
+void oplus_fod_commit_release(struct dsi_display *display, bool undimmed)
 {
 	struct dsi_panel *panel;
 	int ret;
@@ -381,12 +443,13 @@ void oplus_fod_commit_release(struct dsi_display *display)
 
 	panel = display->panel;
 	if (!READ_ONCE(panel->fingerprint_hbm_release_pending) &&
-	    !(oplus_fod_press_only(panel) && READ_ONCE(panel->fingerprint_hbm)))
+	    !(undimmed && panel->bl_config.fod_session &&
+	      READ_ONCE(panel->fingerprint_hbm)))
 		return;
 
 	mutex_lock(&panel->panel_lock);
-	/* The finger is gone from the screen: don't depend on userspace to say so. */
-	if (oplus_fod_press_only(panel) && panel->fingerprint_hbm &&
+	/* Never scan out an undimmed frame in HBM. */
+	if (undimmed && panel->bl_config.fod_session && panel->fingerprint_hbm &&
 	    !panel->fingerprint_hbm_aod && panel->power_mode == SDE_MODE_DPMS_ON)
 		WRITE_ONCE(panel->fingerprint_hbm_release_pending, true);
 	if (panel->fingerprint_hbm_release_pending) {
@@ -400,7 +463,8 @@ void oplus_fod_commit_release(struct dsi_display *display)
 static void oplus_fod_release_timeout(struct work_struct *work)
 {
 	mutex_lock(&fod_lock);
-	oplus_fod_commit_release(fod_display);
+	/* A new press may have cancelled the release while this work was starting. */
+	oplus_fod_commit_release(fod_display, false);
 	mutex_unlock(&fod_lock);
 }
 
@@ -413,8 +477,12 @@ static bool oplus_fod_defer_release(struct dsi_display *display, struct drm_crtc
 	pending = panel->fingerprint_hbm_release_pending;
 	if (!pending && panel->bl_config.fod_session && panel->fingerprint_hbm &&
 	    panel->power_mode == SDE_MODE_DPMS_ON &&
-	    to_sde_crtc_state(crtc->state)->fod_dim_layer.rect.w) {
-		/* Let the first frame without the dim layer end illumination. */
+	    (!panel->fingerprint_hbm_aod ||
+	     to_sde_crtc_state(crtc->state)->fod_dim_layer.rect.w)) {
+		/*
+		 * Let the first frame without the dim layer end illumination. That
+		 * frame may already be the current state but not kicked off yet.
+		 */
 		WRITE_ONCE(panel->fingerprint_hbm_release_pending, true);
 		mod_delayed_work(system_wq, &fod_release_work,
 				 msecs_to_jiffies(FOD_RELEASE_TIMEOUT_MS));
@@ -481,6 +549,56 @@ unlock:
 	return ret;
 }
 
+static bool oplus_fod_wait_for_wake(const struct dsi_panel *panel)
+{
+	int mode = READ_ONCE(panel->power_mode);
+
+	return panel->bl_config.fod_session && panel->bl_config.amb670_curve &&
+		(mode == SDE_MODE_DPMS_LP1 || mode == SDE_MODE_DPMS_LP2) &&
+		!READ_ONCE(panel->fingerprint_hbm) &&
+		time_before(jiffies, fod_doze_deadline);
+}
+
+/*
+ * The display woke up after the press. Frame kickoff owns HBM from here, except
+ * when the dimmed frame was already kicked off before the panel left AOD.
+ */
+static int oplus_fod_press_after_wake(struct dsi_display *display)
+{
+	struct drm_crtc *crtc;
+	int ret = -EAGAIN;
+
+	drm_modeset_lock_all(display->drm_dev);
+	if (READ_ONCE(display->panel->fingerprint_hbm)) {
+		ret = 0;
+	} else if (display->drm_conn && display->drm_conn->state &&
+		   display->drm_conn->state->crtc) {
+		crtc = display->drm_conn->state->crtc;
+		if (to_sde_crtc_state(crtc->state)->fod_dim_layer.rect.w) {
+			oplus_fod_start_session(display);
+			oplus_fod_finish_session(display);
+			if (READ_ONCE(display->panel->fingerprint_hbm)) {
+				oplus_fod_notify(true);
+				ret = 0;
+			}
+		}
+	}
+	drm_modeset_unlock_all(display->drm_dev);
+
+	return ret;
+}
+
+static int oplus_fod_press(struct dsi_display *display)
+{
+	if (oplus_fod_wait_for_wake(display->panel))
+		return -EAGAIN;
+	if (display->panel->bl_config.amb670_curve &&
+	    oplus_fod_uses_session_hbm(display->panel))
+		return oplus_fod_press_after_wake(display);
+
+	return oplus_fod_set_pressed(display, true);
+}
+
 static void oplus_fod_retry_press(struct work_struct *work)
 {
 	int ret;
@@ -489,7 +607,7 @@ static void oplus_fod_retry_press(struct work_struct *work)
 	if (!fod_display || !fod_armed || !fod_press_retries)
 		goto unlock;
 
-	ret = oplus_fod_set_pressed(fod_display, true);
+	ret = oplus_fod_press(fod_display);
 	if (ret == -EAGAIN && --fod_press_retries) {
 		schedule_delayed_work(&fod_press_work, msecs_to_jiffies(FOD_PRESS_RETRY_MS));
 	} else {
@@ -549,7 +667,9 @@ static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long a
 	} else if (!enable || fod_armed) {
 		fod_press_retries = 0;
 		cancel_delayed_work(&fod_press_work);
-		ret = oplus_fod_set_pressed(fod_display, enable);
+		fod_doze_deadline = jiffies + msecs_to_jiffies(READ_ONCE(fod_doze_wait_ms));
+		ret = enable ? oplus_fod_press(fod_display) :
+			       oplus_fod_set_pressed(fod_display, false);
 		if (enable && ret == -EAGAIN) {
 			fod_press_retries = FOD_PRESS_RETRIES;
 			schedule_delayed_work(&fod_press_work, msecs_to_jiffies(FOD_PRESS_RETRY_MS));
