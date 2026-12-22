@@ -9,7 +9,7 @@
  * that the mapping can be freed on unmap, rather than when the ion_buffer
  * is freed.
  */
-#define DMA_ATTR_NO_DELAYED_UNMAP	(1UL << 13)
+#define DMA_ATTR_NO_DELAYED_UNMAP	(1UL << 19)
 /*
  * When passed to a DMA map call the DMA_ATTR_FORCE_COHERENT DMA
  * attribute can be used to force a buffer to be mapped as IO coherent.

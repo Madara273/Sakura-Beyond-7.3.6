@@ -202,6 +202,8 @@ static int msm_v4l2_query_ext_ctrl(struct file *file, void *fh,
 	if (rc)
 		return rc;
 
+	/* Without a type the core reports every limit as zero. */
+	ctrl->type = V4L2_CTRL_TYPE_INTEGER;
 	ctrl->minimum = q.minimum;
 	ctrl->maximum = q.maximum;
 	ctrl->default_value = q.default_value;
@@ -217,8 +219,6 @@ static int msm_v4l2_ext_ctrls(struct file *file, void *fh,
 	int i, rc;
 
 	for (i = 0; i < ctrls->count; i++) {
-		if (ctrls->controls[i].size)
-			return -EINVAL;
 		c.id = ctrls->controls[i].id;
 		c.value = ctrls->controls[i].value;
 		rc = set ? msm_v4l2_s_ctrl(file, fh, &c) :
