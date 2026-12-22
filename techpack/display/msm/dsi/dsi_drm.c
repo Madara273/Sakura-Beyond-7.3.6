@@ -6,6 +6,7 @@
 
 
 #include <drm/drm_atomic_helper.h>
+#include <drm/drm_atomic_state_helper.h>
 #include <drm/drm_atomic.h>
 #include <drm/drm_edid.h>
 
@@ -719,6 +720,9 @@ int dsi_conn_get_mode_info(struct drm_connector *connector,
 }
 
 static const struct drm_bridge_funcs dsi_bridge_ops = {
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.attach       = dsi_bridge_attach,
 	.mode_fixup   = dsi_bridge_mode_fixup,
 	.atomic_pre_enable   = dsi_bridge_pre_enable,
