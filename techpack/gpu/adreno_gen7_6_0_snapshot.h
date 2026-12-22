@@ -38,7 +38,7 @@ static const u32 gen7_6_0_dpm_lkg_registers[] = {
 };
 static_assert(IS_ALIGNED(sizeof(gen7_6_0_dpm_lkg_registers), 8));
 
-static const u32 *gen7_6_0_external_core_regs[] = {
+static const u32 *gen7_6_0_external_core_regs[] __maybe_unused = {
 	gen7_6_0_gpucc_registers,
 	gen7_6_0_cpr_registers,
 	gen7_6_0_dpm_lkg_registers,

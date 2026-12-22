@@ -21,8 +21,8 @@ struct cam_flash_ctrl *front_flash_ctrl = NULL;
 #include "oplus_cam_flash_dev.h"
 
 #ifdef OPLUS_FEATURE_CAMERA_COMMON
-volatile static int flash_mode;
-volatile static int pre_flash_mode;
+static volatile int flash_mode;
+static volatile int pre_flash_mode;
 static ssize_t flash_on_off(struct cam_flash_ctrl *flash_ctrl)
 {
 	int rc = 1;

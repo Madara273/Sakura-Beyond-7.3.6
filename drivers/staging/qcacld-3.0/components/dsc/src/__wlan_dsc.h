@@ -37,7 +37,7 @@
 #ifdef WLAN_DSC_DEBUG
 #define dsc_debug(params...) QDF_TRACE_DEBUG(QDF_MODULE_ID_QDF, params)
 #else
-#define dsc_debug(params...) /* no-op */
+#define dsc_debug(params...) do { } while (0)
 #endif
 
 #define dsc_nofl_err(params...) \

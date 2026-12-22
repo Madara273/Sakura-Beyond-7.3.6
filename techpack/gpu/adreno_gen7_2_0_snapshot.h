@@ -95,7 +95,7 @@ static const u32 gen7_2_0_debugbus_blocks[] = {
 	DEBUGBUS_CCHE_2,
 };
 
-static struct gen7_shader_block gen7_2_0_shader_blocks[] = {
+static struct gen7_shader_block gen7_2_0_shader_blocks[] __maybe_unused = {
 	{TP0_TMO_DATA,                 0x200, 6, 2, PIPE_BR, USPTP},
 	{TP0_SMO_DATA,                  0x80, 6, 2, PIPE_BR, USPTP},
 	{TP0_MIPMAP_BASE_DATA,         0x3c0, 6, 2, PIPE_BR, USPTP},
@@ -489,7 +489,7 @@ static const struct gen7_sel_reg gen7_2_0_rb_rbp_sel = {
 	.val = 0x9,
 };
 
-static struct gen7_cluster_registers gen7_2_0_clusters[] = {
+static struct gen7_cluster_registers gen7_2_0_clusters[] __maybe_unused = {
 	{ CLUSTER_NONE, PIPE_BR, STATE_NON_CONTEXT,
 		gen7_2_0_noncontext_pipe_br_registers, },
 	{ CLUSTER_NONE, PIPE_BV, STATE_NON_CONTEXT,
@@ -558,7 +558,7 @@ static struct gen7_cluster_registers gen7_2_0_clusters[] = {
 		gen7_0_0_vpc_cluster_vpc_ps_pipe_bv_registers, },
 };
 
-static struct gen7_sptp_cluster_registers gen7_2_0_sptp_clusters[] = {
+static struct gen7_sptp_cluster_registers gen7_2_0_sptp_clusters[] __maybe_unused = {
 	{ CLUSTER_NONE, SP_NCTX_REG, PIPE_BR, 0, HLSQ_STATE,
 		gen7_0_0_sp_noncontext_pipe_br_hlsq_state_registers, 0xae00 },
 	{ CLUSTER_NONE, SP_NCTX_REG, PIPE_BR, 0, SP_TOP,
@@ -737,14 +737,14 @@ static const u32 gen7_2_0_dpm_registers[] = {
 };
 static_assert(IS_ALIGNED(sizeof(gen7_2_0_dpm_registers), 8));
 
-static struct gen7_reg_list gen7_2_0_reg_list[] = {
+static struct gen7_reg_list gen7_2_0_reg_list[] __maybe_unused = {
 	{ gen7_2_0_gpu_registers, NULL },
 	{ gen7_2_0_dpm_registers, NULL },
 	{ gen7_2_0_dbgc_registers, NULL },
 	{ NULL, NULL },
 };
 
-static const u32 *gen7_2_0_external_core_regs[] = {
+static const u32 *gen7_2_0_external_core_regs[] __maybe_unused = {
 	gen7_2_0_gpucc_registers,
 	gen7_2_0_cpr_registers,
 	gen7_2_0_dpm_lkg_registers,

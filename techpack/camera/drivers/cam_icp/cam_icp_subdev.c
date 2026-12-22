@@ -261,7 +261,7 @@ static void cam_icp_component_unbind(struct device *dev,
 	mutex_destroy(&g_icp_dev.icp_lock);
 }
 
-const static struct component_ops cam_icp_component_ops = {
+static const struct component_ops cam_icp_component_ops = {
 	.bind = cam_icp_component_bind,
 	.unbind = cam_icp_component_unbind,
 };

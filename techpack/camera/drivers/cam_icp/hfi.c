@@ -62,7 +62,7 @@ static void __iomem *hfi_iface_addr(struct hfi_info *hfi)
 	return IS_ERR_OR_NULL(ret) ? NULL : ret;
 }
 
-static void hfi_queue_dump(uint32_t *dwords, int count)
+static void hfi_queue_dump(uint32_t *dwords __maybe_unused, int count)
 {
 	int i;
 	int rows;

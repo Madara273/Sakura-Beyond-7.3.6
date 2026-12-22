@@ -3465,7 +3465,7 @@ int wma_link_status_event_handler(void *handle, uint8_t *cmd_param_info,
 	return 0;
 }
 
-int wma_rso_cmd_status_event_handler(uint8_t vdev_id, enum cm_roam_notif notif)
+int wma_rso_cmd_status_event_handler(uint8_t vdev_id, uint32_t notif)
 {
 	struct rso_cmd_status *rso_status;
 	struct scheduler_msg sme_msg = {0};

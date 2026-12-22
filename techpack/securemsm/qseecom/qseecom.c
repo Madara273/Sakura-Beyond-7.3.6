@@ -5594,7 +5594,7 @@ static int __qseecom_process_listener_from_smcinvoke(uint32_t *result,
 
 #if IS_ENABLED(CONFIG_QSEECOM)
 #if IS_ENABLED(CONFIG_QSEECOM_PROXY)
-const static struct qseecom_drv_ops qseecom_driver_ops = {
+static const struct qseecom_drv_ops qseecom_driver_ops = {
 	.qseecom_send_command = __qseecom_send_command,
 	.qseecom_start_app = __qseecom_start_app,
 	.qseecom_shutdown_app = __qseecom_shutdown_app,

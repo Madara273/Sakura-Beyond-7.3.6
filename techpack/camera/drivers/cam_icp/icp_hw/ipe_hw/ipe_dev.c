@@ -192,7 +192,7 @@ static void cam_ipe_component_unbind(struct device *dev,
 }
 
 
-const static struct component_ops cam_ipe_component_ops = {
+static const struct component_ops cam_ipe_component_ops = {
 	.bind = cam_ipe_component_bind,
 	.unbind = cam_ipe_component_unbind,
 };

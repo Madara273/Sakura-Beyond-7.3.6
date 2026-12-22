@@ -23,7 +23,7 @@ enum {
 };
 
 /* Mapping of enum values to strings */
-static const char *eom_device_names[TYPE_MAX] = {
+static const char *eom_device_names[TYPE_MAX] __attribute__((unused)) = {
 	[TYPE_DUMMY] = "dummy",
 	[TYPE_PCIE] = "pcie",
 	[TYPE_USB] = "usb",

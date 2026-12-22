@@ -27,7 +27,7 @@ enum vdd_levels {
 	VDD_NUM,
 };
 
-static int vdd_corner[] = {
+static int vdd_corner[] __maybe_unused = {
 	[VDD_NONE]		= 0,
 	[VDD_RET]		= RPMH_REGULATOR_LEVEL_RETENTION,
 	[VDD_MIN]		= RPMH_REGULATOR_LEVEL_MIN_SVS,

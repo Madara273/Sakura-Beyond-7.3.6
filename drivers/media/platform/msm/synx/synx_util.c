@@ -1048,7 +1048,8 @@ static void synx_client_destroy(struct kref *kref)
 		mutex_destroy(&client->synx_table_lock[i]);
 	}
 	mutex_destroy(&client->event_q_lock);
-	memset(client_metadata, 0, sizeof(*client_metadata));
+	/* The reference count is already zero here. */
+	client_metadata->client = NULL;
 	clear_bit(synx_util_client_index(client->id), synx_dev->bitmap);
 
 	pr_info("[sess: %u] session destroyed %s, uid: %u\n",

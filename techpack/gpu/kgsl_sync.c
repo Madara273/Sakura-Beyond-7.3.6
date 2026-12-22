@@ -274,7 +274,7 @@ int kgsl_hw_fence_create(struct kgsl_device *device, struct kgsl_sync_fence *kfe
 		if (__ratelimit(&_rs))
 			dev_err(device->dev, "Failed to create ctx:%d ts:%d hardware fence:%d\n",
 				kfence->context_id, kfence->timestamp, ret);
-			return -EINVAL;
+		return -EINVAL;
 	}
 
 	add_hw_fence(kfence);

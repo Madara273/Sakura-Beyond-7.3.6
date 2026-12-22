@@ -189,7 +189,7 @@ static void cam_jpeg_dev_component_unbind(struct device *dev,
 		CAM_ERR(CAM_JPEG, "Unregister failed %d", rc);
 }
 
-const static struct component_ops cam_jpeg_dev_component_ops = {
+static const struct component_ops cam_jpeg_dev_component_ops = {
 	.bind = cam_jpeg_dev_component_bind,
 	.unbind = cam_jpeg_dev_component_unbind,
 };

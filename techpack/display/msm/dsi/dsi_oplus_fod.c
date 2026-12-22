@@ -622,7 +622,7 @@ unlock:
 
 static long oplus_fod_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
-	unsigned int enable;
+	unsigned int enable = 0;
 	long ret = 0;
 
 	if (cmd != PANEL_IOCTL_GET_AOD && cmd != PANEL_IOCTL_SET_AOD &&

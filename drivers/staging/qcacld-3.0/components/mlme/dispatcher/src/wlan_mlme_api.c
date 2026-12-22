@@ -6928,7 +6928,7 @@ void wlan_mlme_clear_sae_single_pmk_info(struct wlan_objmgr_vdev *vdev,
 }
 #endif
 
-char *mlme_get_roam_fail_reason_str(enum wlan_roam_failure_reason_code result)
+char *mlme_get_roam_fail_reason_str(uint32_t result)
 {
 	switch (result) {
 	case ROAM_FAIL_REASON_NO_SCAN_START:
@@ -7020,7 +7020,7 @@ char *mlme_get_roam_fail_reason_str(enum wlan_roam_failure_reason_code result)
 	}
 }
 
-char *mlme_get_sub_reason_str(enum roam_trigger_sub_reason sub_reason)
+char *mlme_get_sub_reason_str(uint32_t sub_reason)
 {
 	switch (sub_reason) {
 	case ROAM_TRIGGER_SUB_REASON_PERIODIC_TIMER:

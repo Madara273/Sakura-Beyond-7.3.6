@@ -193,7 +193,7 @@ free_vfe_hw_intf:
 	kfree(vfe_hw_intf);
 }
 
-const static struct component_ops cam_vfe_component_ops = {
+static const struct component_ops cam_vfe_component_ops = {
 	.bind = cam_vfe_component_bind,
 	.unbind = cam_vfe_component_unbind,
 };

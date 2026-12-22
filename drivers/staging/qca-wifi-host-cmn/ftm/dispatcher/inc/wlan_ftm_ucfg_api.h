@@ -54,17 +54,17 @@
 	QDF_TRACE_DEBUG_NO_FL(QDF_MODULE_ID_FTM, params)
 
 #else
-#define ftm_alert(params...)
-#define ftm_err(params...)
-#define ftm_warn(params...)
-#define ftm_notice(params...)
-#define ftm_debug(params...)
+#define ftm_alert(params...) do { } while (0)
+#define ftm_err(params...) do { } while (0)
+#define ftm_warn(params...) do { } while (0)
+#define ftm_notice(params...) do { } while (0)
+#define ftm_debug(params...) do { } while (0)
 
-#define ftm_nofl_alert(params...)
-#define ftm_nofl_err(params...)
-#define ftm_nofl_warn(params...)
-#define ftm_nofl_notice(params...)
-#define ftm_nofl_debug(params...)
+#define ftm_nofl_alert(params...) do { } while (0)
+#define ftm_nofl_err(params...) do { } while (0)
+#define ftm_nofl_warn(params...) do { } while (0)
+#define ftm_nofl_notice(params...) do { } while (0)
+#define ftm_nofl_debug(params...) do { } while (0)
 #endif
 
 #define FTM_IOCTL_UNIFIED_UTF_CMD		0x1000

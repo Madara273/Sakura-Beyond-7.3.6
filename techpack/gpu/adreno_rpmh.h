@@ -46,14 +46,14 @@ struct rpmh_bw_votes {
  * List of Bus Control Modules (BCMs) that need to be configured for the GPU
  * to access DDR. For each bus level we will generate a vote each BC
  */
-static struct bcm adreno_ddr_bcms[] = {
+static struct bcm adreno_ddr_bcms[] __maybe_unused = {
 	{ .name = "SH0", .buswidth = 16 },
 	{ .name = "MC0", .buswidth = 4 },
 	{ .name = "ACV", .fixed = true },
 };
 
 /* Same as above, but for the CNOC BCMs */
-static struct bcm adreno_cnoc_bcms[] = {
+static struct bcm adreno_cnoc_bcms[] __maybe_unused = {
 	{ .name = "CN0", .buswidth = 4 },
 };
 

@@ -1202,6 +1202,8 @@ ifdef CONFIG_CC_IS_GCC
 # GCC 17 turns simple sprintf() calls into libgcc helpers such as __gcc_ltoa(),
 # which the kernel does not provide.
 KBUILD_CFLAGS += -fno-builtin-sprintf
+# It warns about every macro that tests a constant argument.
+KBUILD_CFLAGS += $(call cc-disable-warning, constant-logical-operand)
 endif
 CFLAGS_GCOV	:= -fprofile-arcs -ftest-coverage
 ifdef CONFIG_CC_IS_GCC

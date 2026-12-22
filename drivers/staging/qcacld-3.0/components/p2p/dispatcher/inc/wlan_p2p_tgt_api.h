@@ -119,7 +119,7 @@ tgt_p2p_unregister_ap_assist_bmiss_ev_handler(struct wlan_objmgr_psoc *psoc);
  * Return: QDF_STATUS_SUCCESS - in case of success
  */
 QDF_STATUS tgt_p2p_register_macaddr_rx_filter_evt_handler(
-	struct wlan_objmgr_psoc *psoc, bool register);
+	struct wlan_objmgr_psoc *psoc, bool reg);
 
 /**
  * tgt_p2p_register_noa_ev_handler() - register noa event

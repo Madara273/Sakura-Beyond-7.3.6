@@ -200,7 +200,7 @@ int hif_napi_poll(struct hif_opaque_softc *hif_ctx,
 #define NAPI_DEBUG(fmt, ...)			\
 	qdf_debug("wlan: NAPI: %s:%d "fmt, __func__, __LINE__, ##__VA_ARGS__)
 #else
-#define NAPI_DEBUG(fmt, ...) /* NO-OP */
+#define NAPI_DEBUG(fmt, ...) do { } while (0)
 #endif /* FEATURE NAPI_DEBUG */
 
 #define HNC_ANY_CPU (-1)
@@ -240,7 +240,7 @@ void hif_update_napi_max_poll_time(struct CE_state *ce_state,
  * when FEATURE_NAPI has *not* been defined.
  */
 
-#define NAPI_DEBUG(fmt, ...) /* NO-OP */
+#define NAPI_DEBUG(fmt, ...) do { } while (0)
 
 static inline int hif_napi_create(struct hif_opaque_softc   *hif,
 				  uint8_t            pipe_id,

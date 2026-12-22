@@ -9,7 +9,7 @@
 
 #include "adreno_gen8_snapshot.h"
 
-static struct gen8_shader_block gen8_0_0_shader_blocks[] = {
+static struct gen8_shader_block gen8_0_0_shader_blocks[] __maybe_unused = {
 	{ TP0_TMO_DATA, 0x0200, 2, uSPTP0, PIPE_BR, USPTP, SLICE, 1},
 	{ TP0_SMO_DATA, 0x0080, 2, uSPTP0, PIPE_BR, USPTP, SLICE, 1},
 	{ TP0_MIPMAP_BASE_DATA, 0x0080, 2, uSPTP0, PIPE_BR, USPTP, SLICE, 1},
@@ -1527,7 +1527,7 @@ static const struct sel_reg gen8_0_0_rb_rbp_sel = {
 	.val = 0x9,
 };
 
-static struct gen8_cluster_registers gen8_0_0_cp_clusters[] = {
+static struct gen8_cluster_registers gen8_0_0_cp_clusters[] __maybe_unused = {
 	{ CLUSTER_NONE, UNSLICE, PIPE_NONE, STATE_NON_CONTEXT,
 		gen8_0_0_cp_cp_pipe_none_registers,  },
 	{ CLUSTER_NONE, UNSLICE, PIPE_BR, STATE_NON_CONTEXT,
@@ -1550,7 +1550,7 @@ static struct gen8_cluster_registers gen8_0_0_cp_clusters[] = {
 		gen8_0_0_cp_cp_pipe_dde_bv_registers,  },
 };
 
-static struct gen8_cluster_registers gen8_0_0_mvc_clusters[] = {
+static struct gen8_cluster_registers gen8_0_0_mvc_clusters[] __maybe_unused = {
 	{ CLUSTER_NONE, UNSLICE, PIPE_BR, STATE_NON_CONTEXT,
 		gen8_0_0_non_context_pipe_br_registers,  },
 	{ CLUSTER_NONE, SLICE, PIPE_BR, STATE_NON_CONTEXT,
@@ -1649,7 +1649,7 @@ static struct gen8_cluster_registers gen8_0_0_mvc_clusters[] = {
 		gen8_0_0_vpc_slice_pipe_bv_cluster_vpc_ps_registers,  },
 };
 
-static struct gen8_sptp_cluster_registers gen8_0_0_sptp_clusters[] = {
+static struct gen8_sptp_cluster_registers gen8_0_0_sptp_clusters[] __maybe_unused = {
 	{ CLUSTER_NONE, UNSLICE, 2, 1, SP_NCTX_REG, PIPE_BR, 0, HLSQ_STATE,
 		gen8_0_0_non_context_sp_pipe_br_hlsq_state_registers, 0xae00},
 	{ CLUSTER_NONE, UNSLICE, 2, 1, SP_NCTX_REG, PIPE_BR, 0, SP_TOP,
@@ -1790,7 +1790,7 @@ static struct gen8_sptp_cluster_registers gen8_0_0_sptp_clusters[] = {
  * Program CP_APERTURE_CNTL_* with pipeID={CP_PIPE}
  * Then dump corresponding {Register_PIPE}
  */
-static struct gen8_cp_indexed_reg gen8_0_0_cp_indexed_reg_list[] = {
+static struct gen8_cp_indexed_reg gen8_0_0_cp_indexed_reg_list[] __maybe_unused = {
 	{ GEN8_CP_SQE_STAT_ADDR_PIPE, GEN8_CP_SQE_STAT_DATA_PIPE, UNSLICE, PIPE_BR, 0x00040},
 	{ GEN8_CP_SQE_STAT_ADDR_PIPE, GEN8_CP_SQE_STAT_DATA_PIPE, UNSLICE, PIPE_BV, 0x00040},
 	{ GEN8_CP_SQE_STAT_ADDR_PIPE, GEN8_CP_SQE_STAT_DATA_PIPE, UNSLICE, PIPE_LPAC, 0x00040},
@@ -1852,7 +1852,7 @@ static struct gen8_cp_indexed_reg gen8_0_0_cp_indexed_reg_list[] = {
  *     Program CP_SLICE_CHICKEN_DBG[crashStabilizeMVC] bit = 0.
  */
 
-static struct gen8_cp_indexed_reg gen8_0_0_cp_mempool_reg_list[] = {
+static struct gen8_cp_indexed_reg gen8_0_0_cp_mempool_reg_list[] __maybe_unused = {
 	{ GEN8_CP_MEM_POOL_DBG_ADDR_PIPE, GEN8_CP_MEM_POOL_DBG_DATA_PIPE,
 			UNSLICE, PIPE_BR, 0x02400},
 	{ GEN8_CP_MEM_POOL_DBG_ADDR_PIPE, GEN8_CP_MEM_POOL_DBG_DATA_PIPE,
@@ -1867,7 +1867,7 @@ static struct gen8_cp_indexed_reg gen8_0_0_cp_mempool_reg_list[] = {
  * this is just a temp table to give hint of reg pointers
  * which are not included so far in MVC and SPTP structs
  */
-static struct gen8_reg_list gen8_0_0_reg_list[] = {
+static struct gen8_reg_list gen8_0_0_reg_list[] __maybe_unused = {
 	{ UNSLICE, gen8_0_0_gpu_registers },
 	{ SLICE, gen8_0_0_gpu_slice_registers },
 	{ UNSLICE, gen8_0_0_dbgc_registers },
@@ -1876,7 +1876,7 @@ static struct gen8_reg_list gen8_0_0_reg_list[] = {
 	{ UNSLICE, NULL},
 };
 
-static struct gen8_reg_list gen8_0_0_ahb_registers[] = {
+static struct gen8_reg_list gen8_0_0_ahb_registers[] __maybe_unused = {
 	{ UNSLICE, gen8_0_0_gbif_registers },
 	{ UNSLICE, gen8_0_0_ahb_precd_gpu_registers },
 	{ SLICE, gen8_0_0_ahb_precd_gpu_slice_slice_registers },
@@ -2067,7 +2067,7 @@ static const u32 gen8_0_0_cpr_registers[] = {
 };
 static_assert(IS_ALIGNED(sizeof(gen8_0_0_cpr_registers), 8));
 
-static const u32 *gen8_0_0_external_core_regs[] = {
+static const u32 *gen8_0_0_external_core_regs[] __maybe_unused = {
 	gen8_0_0_gdpm_lkg_registers,
 	gen8_0_0_gpu_cc_ahb2phy_broadcast_swman_registers,
 	gen8_0_0_gpu_cc_ahb2phy_swman_registers,
@@ -2076,7 +2076,7 @@ static const u32 *gen8_0_0_external_core_regs[] = {
 	gen8_0_0_cpr_registers,
 };
 
-static struct gen8_reg_list gen8_gmu_gx_registers[] = {
+static struct gen8_reg_list gen8_gmu_gx_registers[] __maybe_unused = {
 	{ UNSLICE, gen8_0_0_gmugx_registers },
 	{ UNSLICE, gen8_0_0_gx_clkctl_ahb2phy_broadcast_swman_registers },
 	{ UNSLICE, gen8_0_0_gx_clkctl_ahb2phy_swman_registers },

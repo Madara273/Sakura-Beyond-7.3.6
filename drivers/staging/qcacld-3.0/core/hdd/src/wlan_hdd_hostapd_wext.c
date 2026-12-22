@@ -83,8 +83,8 @@ static int hdd_sap_get_chan_width(struct hdd_adapter *adapter, int *value)
 	return 0;
 }
 
-int
-static __iw_softap_get_ini_cfg(struct net_device *dev,
+static int
+__iw_softap_get_ini_cfg(struct net_device *dev,
 			       struct iw_request_info *info,
 			       union iwreq_data *wrqu, char *extra)
 {
@@ -110,8 +110,8 @@ static __iw_softap_get_ini_cfg(struct net_device *dev,
 	return 0;
 }
 
-int
-static iw_softap_get_ini_cfg(struct net_device *dev,
+static int
+iw_softap_get_ini_cfg(struct net_device *dev,
 			     struct iw_request_info *info,
 			     union iwreq_data *wrqu, char *extra)
 {
@@ -354,8 +354,8 @@ static QDF_STATUS hdd_print_acl(struct hdd_adapter *adapter)
 	return QDF_STATUS_SUCCESS;
 }
 
-int
-static __iw_softap_setparam(struct net_device *dev,
+static int
+__iw_softap_setparam(struct net_device *dev,
 			    struct iw_request_info *info,
 			    union iwreq_data *wrqu, char *extra)
 {
@@ -1164,8 +1164,8 @@ static int iw_softap_get_three(struct net_device *dev,
 	return errno;
 }
 
-int
-static iw_softap_setparam(struct net_device *dev,
+static int
+iw_softap_setparam(struct net_device *dev,
 			  struct iw_request_info *info,
 			  union iwreq_data *wrqu, char *extra)
 {
@@ -1183,8 +1183,8 @@ static iw_softap_setparam(struct net_device *dev,
 	return errno;
 }
 
-int
-static __iw_softap_getparam(struct net_device *dev,
+static int
+__iw_softap_getparam(struct net_device *dev,
 			    struct iw_request_info *info,
 			    union iwreq_data *wrqu, char *extra)
 {
@@ -1431,8 +1431,8 @@ static __iw_softap_getparam(struct net_device *dev,
 	return ret;
 }
 
-int
-static iw_softap_getparam(struct net_device *dev,
+static int
+iw_softap_getparam(struct net_device *dev,
 			  struct iw_request_info *info,
 			  union iwreq_data *wrqu, char *extra)
 {
@@ -1534,8 +1534,8 @@ int iw_softap_modify_acl(struct net_device *dev,
 	return errno;
 }
 
-int
-static __iw_softap_getchannel(struct net_device *dev,
+static int
+__iw_softap_getchannel(struct net_device *dev,
 			      struct iw_request_info *info,
 			      union iwreq_data *wrqu, char *extra)
 {
@@ -1567,8 +1567,8 @@ static __iw_softap_getchannel(struct net_device *dev,
 	return 0;
 }
 
-int
-static iw_softap_getchannel(struct net_device *dev,
+static int
+iw_softap_getchannel(struct net_device *dev,
 			    struct iw_request_info *info,
 			    union iwreq_data *wrqu, char *extra)
 {
@@ -1586,8 +1586,8 @@ static iw_softap_getchannel(struct net_device *dev,
 	return errno;
 }
 
-int
-static __iw_softap_set_max_tx_power(struct net_device *dev,
+static int
+__iw_softap_set_max_tx_power(struct net_device *dev,
 				    struct iw_request_info *info,
 				    union iwreq_data *wrqu, char *extra)
 {
@@ -1628,8 +1628,8 @@ static __iw_softap_set_max_tx_power(struct net_device *dev,
 	return 0;
 }
 
-int
-static iw_softap_set_max_tx_power(struct net_device *dev,
+static int
+iw_softap_set_max_tx_power(struct net_device *dev,
 				  struct iw_request_info *info,
 				  union iwreq_data *wrqu, char *extra)
 {
@@ -1692,8 +1692,8 @@ static iw_softap_set_pktlog(struct net_device *dev,
 	return errno;
 }
 #else
-int
-static iw_softap_set_pktlog(struct net_device *dev,
+static int
+iw_softap_set_pktlog(struct net_device *dev,
 				  struct iw_request_info *info,
 				  union iwreq_data *wrqu, char *extra)
 {
@@ -1701,8 +1701,8 @@ static iw_softap_set_pktlog(struct net_device *dev,
 }
 #endif
 
-int
-static __iw_softap_set_tx_power(struct net_device *dev,
+static int
+__iw_softap_set_tx_power(struct net_device *dev,
 				struct iw_request_info *info,
 				union iwreq_data *wrqu, char *extra)
 {
@@ -1738,8 +1738,8 @@ static __iw_softap_set_tx_power(struct net_device *dev,
 	return 0;
 }
 
-int
-static iw_softap_set_tx_power(struct net_device *dev,
+static int
+iw_softap_set_tx_power(struct net_device *dev,
 			      struct iw_request_info *info,
 			      union iwreq_data *wrqu, char *extra)
 {
@@ -1757,8 +1757,8 @@ static iw_softap_set_tx_power(struct net_device *dev,
 	return errno;
 }
 
-int
-static __iw_softap_getassoc_stamacaddr(struct net_device *dev,
+static int
+__iw_softap_getassoc_stamacaddr(struct net_device *dev,
 				       struct iw_request_info *info,
 				       union iwreq_data *wrqu, char *extra)
 {
@@ -1835,8 +1835,8 @@ static __iw_softap_getassoc_stamacaddr(struct net_device *dev,
 	return ret;
 }
 
-int
-static iw_softap_getassoc_stamacaddr(struct net_device *dev,
+static int
+iw_softap_getassoc_stamacaddr(struct net_device *dev,
 				     struct iw_request_info *info,
 				     union iwreq_data *wrqu, char *extra)
 {
@@ -1867,8 +1867,8 @@ static iw_softap_getassoc_stamacaddr(struct net_device *dev,
  *  iwpriv softap.0 disassoc_sta 0x00 0x0a 0xf5 0x11 0x22 0x33
  */
 
-int
-static __iw_softap_disassoc_sta(struct net_device *dev,
+static int
+__iw_softap_disassoc_sta(struct net_device *dev,
 				struct iw_request_info *info,
 				union iwreq_data *wrqu, char *extra)
 {
@@ -1911,8 +1911,8 @@ static __iw_softap_disassoc_sta(struct net_device *dev,
 	return 0;
 }
 
-int
-static iw_softap_disassoc_sta(struct net_device *dev,
+static int
+iw_softap_disassoc_sta(struct net_device *dev,
 			      struct iw_request_info *info,
 			      union iwreq_data *wrqu, char *extra)
 {

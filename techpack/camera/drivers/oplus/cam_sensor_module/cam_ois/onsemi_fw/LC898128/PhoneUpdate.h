@@ -22,7 +22,7 @@
  #define TRACE(fmt, ...)		CAM_ERR(CAM_OIS, fmt, ## __VA_ARGS__)
  #define TRACE_DUMP(x,y)
 #else
- #define TRACE(...)
+ #define TRACE(...) do { } while (0)
  #define TRACE_DUMP(x,y)
 #endif
 

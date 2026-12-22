@@ -194,7 +194,7 @@ static void cam_bps_component_unbind(struct device *dev,
 	kfree(bps_dev_intf);
 }
 
-const static struct component_ops cam_bps_component_ops = {
+static const struct component_ops cam_bps_component_ops = {
 	.bind = cam_bps_component_bind,
 	.unbind = cam_bps_component_unbind,
 };

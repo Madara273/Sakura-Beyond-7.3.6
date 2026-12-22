@@ -188,7 +188,7 @@ free_sfe_hw_intf:
 	kfree(sfe_hw_intf);
 }
 
-const static struct component_ops cam_sfe_component_ops = {
+static const struct component_ops cam_sfe_component_ops = {
 	.bind = cam_sfe_component_bind,
 	.unbind = cam_sfe_component_unbind,
 };

@@ -4709,8 +4709,8 @@ sdhci_msm_irq_affinity_notify(struct irq_affinity_notify *notify,
  * to inform the current notification subscriber that they will no longer
  * receive notifications.
  */
-static void
-inline sdhci_msm_irq_affinity_release(struct kref __always_unused *ref)
+static inline void
+sdhci_msm_irq_affinity_release(struct kref __always_unused *ref)
 { }
 
 /* Function for settig up qos based on parsed dt entries */

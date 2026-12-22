@@ -72,7 +72,7 @@ struct gh_rm_notif_work {
 	struct work_struct work;
 };
 
-const static struct {
+static const struct {
 	enum gh_vm_names val;
 	const char *image_name;
 	const char *vm_name;

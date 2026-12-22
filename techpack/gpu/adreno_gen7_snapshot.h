@@ -365,7 +365,7 @@ enum gen7_statetype_ids {
 	HLSQ_BACKEND_META              = 99,
 };
 
-static struct gen7_cp_indexed_reg gen7_cp_indexed_reg_list[] = {
+static struct gen7_cp_indexed_reg gen7_cp_indexed_reg_list[] __maybe_unused = {
 	{ GEN7_CP_SQE_STAT_ADDR, GEN7_CP_SQE_STAT_DATA, 0x40},
 	{ GEN7_CP_DRAW_STATE_ADDR, GEN7_CP_DRAW_STATE_DATA, 0x100},
 	{ GEN7_CP_SQE_UCODE_DBG_ADDR, GEN7_CP_SQE_UCODE_DBG_DATA, 0x8000},

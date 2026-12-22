@@ -394,7 +394,7 @@ static void cam_tof_component_unbind(struct device *dev,
 
 }
 
-const static struct component_ops cam_tof_component_ops = {
+static const struct component_ops cam_tof_component_ops = {
 	.bind = cam_tof_component_bind,
 	.unbind = cam_tof_component_unbind,
 };

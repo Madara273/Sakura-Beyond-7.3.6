@@ -210,7 +210,7 @@ static struct cam_tfe_csid_common_reg_offset
 	.top_tfe2_fuse_reg                            = 0xFE8,
 };
 
-static struct cam_tfe_csid_reg_offset cam_tfe_csid_530_reg_offset = {
+static struct cam_tfe_csid_reg_offset cam_tfe_csid_530_reg_offset __maybe_unused = {
 	.cmn_reg          = &cam_tfe_csid_530_cmn_reg_offset,
 	.csi2_reg         = &cam_tfe_csid_530_csi2_reg_offset,
 	.ipp_reg          = &cam_tfe_csid_530_ipp_reg_offset,

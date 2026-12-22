@@ -402,7 +402,7 @@ static int thermal_pause_probe(struct platform_device *pdev)
 			strscpy(thermal_pause_cdev->cdev_name, alias,
 					THERMAL_NAME_LENGTH);
 
-		thermal_pause_cdev->thermal_pause_level = false;
+		thermal_pause_cdev->thermal_pause_level = THERMAL_NO_CPU_PAUSE;
 		thermal_pause_cdev->cdev = NULL;
 		thermal_pause_cdev->np = subsys_np;
 		cpumask_copy(&thermal_pause_cdev->cpu_mask, &cpu_mask);

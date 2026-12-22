@@ -262,7 +262,7 @@ static void cam_isp_dev_component_unbind(struct device *dev,
 	memset(&g_isp_dev, 0, sizeof(g_isp_dev));
 }
 
-const static struct component_ops cam_isp_dev_component_ops = {
+static const struct component_ops cam_isp_dev_component_ops = {
 	.bind = cam_isp_dev_component_bind,
 	.unbind = cam_isp_dev_component_unbind,
 };

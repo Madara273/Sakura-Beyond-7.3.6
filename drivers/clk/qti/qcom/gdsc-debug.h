@@ -24,7 +24,7 @@ struct gdsc_debug {
 static DEFINE_MUTEX(gdsc_genpd_debug_lock);
 
 static LIST_HEAD(gdsc_genpd_debug_list);
-static struct dentry *genpd_rootdir;
+static struct dentry *genpd_rootdir __maybe_unused;
 
 int gdsc_genpd_debug_register(struct gdsc *sc);
 void gdsc_genpd_debug_unregister(struct gdsc *sc);

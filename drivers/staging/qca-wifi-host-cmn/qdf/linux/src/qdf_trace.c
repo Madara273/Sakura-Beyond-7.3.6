@@ -3559,7 +3559,7 @@ static inline void print_to_console(char *str_buffer)
 }
 #else
 
-#define print_to_console(str)
+#define print_to_console(str) do { } while (0)
 #endif
 
 #ifdef MULTI_IF_NAME

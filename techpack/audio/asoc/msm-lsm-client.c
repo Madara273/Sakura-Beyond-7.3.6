@@ -4987,7 +4987,7 @@ static int msm_lsm_add_va_controls(struct snd_soc_pcm_runtime *rtd)
 {
 	int i = 0;
 	int ret = 0;
-	struct soc_bytes_ext *sbe;
+	struct soc_bytes_ext *sbe = NULL;
 	unsigned long pvt_value = 0;
 	struct snd_pcm *pcm = rtd->pcm;
 	struct snd_pcm_va_info *va_dev_info = NULL;

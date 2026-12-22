@@ -140,7 +140,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_TRACE(__module, fmt, args...)
+#define CAM_TRACE(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_ERR
@@ -150,7 +150,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_ERR(__module, fmt, args...)
+#define CAM_ERR(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_WARN
@@ -160,7 +160,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_WARN(__module, fmt, args...)
+#define CAM_WARN(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_INFO
@@ -170,7 +170,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_INFO(__module, fmt, args...)
+#define CAM_INFO(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_INFO_RATE_LIMIT
@@ -180,7 +180,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_INFO_RATE_LIMIT(__module, fmt, args...)
+#define CAM_INFO_RATE_LIMIT(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_DBG
@@ -190,13 +190,13 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_DBG(__module, fmt, args...)
+#define CAM_DBG(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_ERR_RATE_LIMIT
  * @brief    :  This Macro will print error print logs with ratelimit
  */
-#define CAM_ERR_RATE_LIMIT(__module, fmt, args...)
+#define CAM_ERR_RATE_LIMIT(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_WARN_RATE_LIMIT
@@ -206,7 +206,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_WARN_RATE_LIMIT(__module, fmt, args...)
+#define CAM_WARN_RATE_LIMIT(__module, fmt, args...) do { } while (0)
 
 /*
  * CAM_WARN_RATE_LIMIT_CUSTOM
@@ -218,7 +218,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_WARN_RATE_LIMIT_CUSTOM(__module, interval, burst, fmt, args...)
+#define CAM_WARN_RATE_LIMIT_CUSTOM(__module, interval, burst, fmt, args...) do { } while (0)
 
 /*
  * CAM_INFO_RATE_LIMIT_CUSTOM
@@ -230,7 +230,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_INFO_RATE_LIMIT_CUSTOM(__module, interval, burst, fmt, args...)
+#define CAM_INFO_RATE_LIMIT_CUSTOM(__module, interval, burst, fmt, args...) do { } while (0)
 
 /*
  * CAM_ERR_RATE_LIMIT_CUSTOM
@@ -242,7 +242,7 @@ static inline const char *cam_get_module_name(unsigned int module_id)
  * @fmt      :  Formatted string which needs to be print in log
  * @args     :  Arguments which needs to be print in log
  */
-#define CAM_ERR_RATE_LIMIT_CUSTOM(__module, interval, burst, fmt, args...)
+#define CAM_ERR_RATE_LIMIT_CUSTOM(__module, interval, burst, fmt, args...) do { } while (0)
 
 /**
  * @brief : API to get camera debug settings

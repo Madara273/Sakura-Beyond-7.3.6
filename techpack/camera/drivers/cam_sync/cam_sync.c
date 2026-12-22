@@ -1275,7 +1275,7 @@ static void cam_sync_component_unbind(struct device *dev,
 	sync_dev = NULL;
 }
 
-const static struct component_ops cam_sync_component_ops = {
+static const struct component_ops cam_sync_component_ops = {
 	.bind = cam_sync_component_bind,
 	.unbind = cam_sync_component_unbind,
 };

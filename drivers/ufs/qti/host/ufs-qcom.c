@@ -485,10 +485,10 @@ static inline void cancel_dwork_unvote_cpufreq(struct ufs_hba *hba)
 	for (i = 0; i < host->num_cpus; i++) {
 		err = ufs_qcom_mod_min_cpufreq(host->cpu_info[i].first_cpu,
 				       host->cpu_info[i].min_cpu_scale_freq);
-	if (err < 0)
-		dev_err(hba->dev, "fail set cpufreq-fmin_def %d\n", err);
-	else
-		host->cur_freq_vote = false;
+		if (err < 0)
+			dev_err(hba->dev, "fail set cpufreq-fmin_def %d\n", err);
+		else
+			host->cur_freq_vote = false;
 		dev_dbg(hba->dev, "%s: err=%d,cpu=%u\n", __func__, err,
 			host->cpu_info[i].first_cpu);
 	}

@@ -130,7 +130,7 @@ static void cam_ife_csid_component_unbind(struct device *dev,
 	kfree(csid_hw_intf);
 }
 
-const static struct component_ops cam_ife_csid_component_ops = {
+static const struct component_ops cam_ife_csid_component_ops = {
 	.bind = cam_ife_csid_component_bind,
 	.unbind = cam_ife_csid_component_unbind,
 };

@@ -43,7 +43,7 @@ struct gh_sec_vm_dev {
 	bool is_static;
 };
 
-const static struct {
+static const struct {
 	enum gh_vm_names val;
 	const char *str;
 } fw_name_to_vm_name[] = {

@@ -207,7 +207,7 @@ reg_reset_unii_5g_bitmap(struct wlan_regulatory_pdev_priv_obj *pdev_priv_obj)
 	pdev_priv_obj->unii_5g_bitmap = 0x0;
 }
 #else
-static void inline
+static inline void
 reg_reset_unii_5g_bitmap(struct wlan_regulatory_pdev_priv_obj *pdev_priv_obj)
 {
 }

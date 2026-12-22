@@ -95,7 +95,7 @@ extern int get_boot_mode(void);
 void display_esd_check_enable_bytouchpanel(bool enable);
 
 /*******Part3:Function  Area********************************/
-bool inline is_ftm_boot_mode(struct touchpanel_data *ts)
+inline bool is_ftm_boot_mode(struct touchpanel_data *ts)
 {
 #ifndef CONFIG_REMOVE_OPLUS_FUNCTION
 	if ((ts->boot_mode == MSM_BOOT_MODE__FACTORY
