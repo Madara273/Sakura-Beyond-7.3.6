@@ -543,8 +543,8 @@ static struct kobject *bwmon_get_devfreq_class(void)
 	struct kernfs_node *class, *devfreq;
 	struct kobject *kobj = NULL;
 
-	while (root->parent)
-		root = root->parent;
+	while (rcu_access_pointer(root->__parent))
+		root = rcu_dereference_protected(root->__parent, true);
 	class = kernfs_find_and_get(root, "class");
 	if (!class)
 		return NULL;

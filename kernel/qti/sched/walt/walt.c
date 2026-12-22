@@ -130,9 +130,23 @@ static int walt_suspend(void)
 	return 0;
 }
 
-static struct syscore_ops walt_syscore_ops = {
-	.resume		= walt_resume,
-	.suspend	= walt_suspend
+static void walt_syscore_ops_resume(void *data)
+{
+	walt_resume();
+}
+
+static int walt_syscore_ops_suspend(void *data)
+{
+	return walt_suspend();
+}
+
+static const struct syscore_ops walt_syscore_ops_table = {
+	.resume = walt_syscore_ops_resume,
+	.suspend = walt_syscore_ops_suspend,
+};
+
+static struct syscore walt_syscore_ops = {
+	.ops = &walt_syscore_ops_table,
 };
 
 /*
@@ -6167,7 +6181,7 @@ static void walt_init(struct work_struct *work)
 	if (atomic_cmpxchg(&already_inited, 0, 1))
 		return;
 
-	register_syscore_ops(&walt_syscore_ops);
+	register_syscore(&walt_syscore_ops);
 	BUG_ON(alloc_related_thread_groups());
 	init_clusters();
 	walt_init_tg_pointers();

@@ -43,7 +43,7 @@ static int msm_v4l2_open(struct file *filp)
 		return -ENOMEM;
 	}
 	filp->private_data = &vidc_inst->event_handler;
-	v4l2_fh_add(&vidc_inst->event_handler);
+	v4l2_fh_add(&vidc_inst->event_handler, filp);
 	trace_msm_v4l2_vidc_open_end("msm v4l2_open end");
 	return 0;
 }
@@ -56,7 +56,7 @@ static int msm_v4l2_close(struct file *filp)
 	trace_msm_v4l2_vidc_close_start("msm v4l2_close start");
 	vidc_inst = get_vidc_inst(filp, NULL);
 
-	v4l2_fh_del(&vidc_inst->event_handler);
+	v4l2_fh_del(&vidc_inst->event_handler, filp);
 	filp->private_data = NULL;
 	rc = msm_vidc_close(vidc_inst);
 	trace_msm_v4l2_vidc_close_end("msm v4l2_close end");
@@ -190,12 +190,58 @@ static int msm_v4l2_enum_framesizes(struct file *file, void *fh,
 	return msm_vidc_enum_framesizes((void *)vidc_inst, fsize);
 }
 
-static int msm_v4l2_queryctrl(struct file *file, void *fh,
-	struct v4l2_queryctrl *ctrl)
+/* VIDIOC_QUERYCTRL, VIDIOC_G_CTRL and VIDIOC_S_CTRL arrive here as well */
+static int msm_v4l2_query_ext_ctrl(struct file *file, void *fh,
+	struct v4l2_query_ext_ctrl *ctrl)
 {
 	struct msm_vidc_inst *vidc_inst = get_vidc_inst(file, fh);
+	struct v4l2_queryctrl q = { .id = ctrl->id };
+	int rc;
 
-	return msm_vidc_query_ctrl((void *)vidc_inst, ctrl);
+	rc = msm_vidc_query_ctrl((void *)vidc_inst, &q);
+	if (rc)
+		return rc;
+
+	ctrl->minimum = q.minimum;
+	ctrl->maximum = q.maximum;
+	ctrl->default_value = q.default_value;
+	ctrl->step = q.step;
+	ctrl->flags = q.flags;
+	return 0;
+}
+
+static int msm_v4l2_ext_ctrls(struct file *file, void *fh,
+	struct v4l2_ext_controls *ctrls, bool set)
+{
+	struct v4l2_control c;
+	int i, rc;
+
+	for (i = 0; i < ctrls->count; i++) {
+		if (ctrls->controls[i].size)
+			return -EINVAL;
+		c.id = ctrls->controls[i].id;
+		c.value = ctrls->controls[i].value;
+		rc = set ? msm_v4l2_s_ctrl(file, fh, &c) :
+			   msm_v4l2_g_ctrl(file, fh, &c);
+		if (rc) {
+			ctrls->error_idx = i;
+			return rc;
+		}
+		ctrls->controls[i].value = c.value;
+	}
+	return 0;
+}
+
+static int msm_v4l2_s_ext_ctrls(struct file *file, void *fh,
+	struct v4l2_ext_controls *ctrls)
+{
+	return msm_v4l2_ext_ctrls(file, fh, ctrls, true);
+}
+
+static int msm_v4l2_g_ext_ctrls(struct file *file, void *fh,
+	struct v4l2_ext_controls *ctrls)
+{
+	return msm_v4l2_ext_ctrls(file, fh, ctrls, false);
 }
 
 static int msm_v4l2_querymenu(struct file *file, void *fh,
@@ -219,9 +265,9 @@ const struct v4l2_ioctl_ops msm_v4l2_ioctl_ops = {
 	.vidioc_dqbuf = msm_v4l2_dqbuf,
 	.vidioc_streamon = msm_v4l2_streamon,
 	.vidioc_streamoff = msm_v4l2_streamoff,
-	.vidioc_s_ctrl = msm_v4l2_s_ctrl,
-	.vidioc_g_ctrl = msm_v4l2_g_ctrl,
-	.vidioc_queryctrl = msm_v4l2_queryctrl,
+	.vidioc_s_ext_ctrls = msm_v4l2_s_ext_ctrls,
+	.vidioc_g_ext_ctrls = msm_v4l2_g_ext_ctrls,
+	.vidioc_query_ext_ctrl = msm_v4l2_query_ext_ctrl,
 	.vidioc_querymenu = msm_v4l2_querymenu,
 	.vidioc_subscribe_event = msm_v4l2_subscribe_event,
 	.vidioc_unsubscribe_event = msm_v4l2_unsubscribe_event,

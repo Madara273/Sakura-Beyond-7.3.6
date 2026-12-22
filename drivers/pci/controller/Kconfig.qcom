@@ -6,6 +6,7 @@ config PCI_MSM
 	depends on PCI_DOMAINS
 	depends on PCI_DOMAINS_GENERIC
 	depends on PCI_MSI
+	select IRQ_MSI_LIB
 	depends on CRC8
 	depends on PCI_ECAM
 	help

@@ -76,7 +76,7 @@ void sakura_finish_request(struct request *rq);
 void sakura_completed_request(struct request *rq, u64 now);
 void sakura_requeue_request(struct request *rq);
 void sakura_limit_depth(blk_opf_t opf, struct blk_mq_alloc_data *data);
-void sakura_depth_updated(struct blk_mq_hw_ctx *hctx);
+void sakura_depth_updated(struct request_queue *q);
 bool sakura_background_allowed(struct sakura_data *sd,
 			       struct blk_mq_hw_ctx *hctx);
 void sakura_wake_queue(struct sakura_data *sd);

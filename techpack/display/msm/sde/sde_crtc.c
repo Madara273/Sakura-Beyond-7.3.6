@@ -18,6 +18,7 @@
  */
 
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
+#include <linux/sakura_fence.h>
 #include <linux/sort.h>
 #include <linux/debugfs.h>
 #include <linux/vmalloc.h>
@@ -3971,7 +3972,7 @@ static struct dma_fence *_sde_plane_get_input_hw_fence(struct drm_plane *plane)
 
 			SDE_DEBUG("input hwfence ctx:%llu seqno:%llu f:0x%lx timeline:%s\n",
 				fence->context, fence->seqno, fence->flags,
-				fence->ops->get_timeline_name(fence));
+				sakura_fence_timeline_name(fence));
 		}
 
 		SDE_EVT32_VERBOSE(DRMID(plane), fence->flags);
@@ -4519,7 +4520,7 @@ end:
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 static void sde_crtc_atomic_begin(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct drm_crtc_state *old_state = NULL;
 
@@ -4544,7 +4545,7 @@ static void sde_crtc_atomic_begin(struct drm_crtc *crtc,
 #endif
 
 static void sde_crtc_atomic_flush_common(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct drm_encoder *encoder;
 	struct sde_crtc *sde_crtc;
@@ -4667,7 +4668,7 @@ static void sde_crtc_atomic_flush_common(struct drm_crtc *crtc,
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 static void sde_crtc_atomic_flush(struct drm_crtc *crtc,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	return sde_crtc_atomic_flush_common(crtc, state);
 }
@@ -5562,7 +5563,7 @@ static void sde_crtc_disable(struct drm_crtc *crtc)
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 static void sde_crtc_enable(struct drm_crtc *crtc,
-		struct drm_atomic_state *old_state)
+		struct drm_atomic_commit *old_state)
 #else
 static void sde_crtc_enable(struct drm_crtc *crtc,
 		struct drm_crtc_state *old_crtc_state)
@@ -6360,7 +6361,7 @@ static int _sde_crtc_check_plane_layout(struct drm_crtc *crtc,
 	sde_crtc_get_resolution(crtc, crtc_state, mode, &crtc_width, &crtc_height);
 
 	drm_atomic_crtc_state_for_each_plane(plane, crtc_state) {
-		plane_state = drm_atomic_get_existing_plane_state(
+		plane_state = drm_atomic_get_new_plane_state(
 				crtc_state->state, plane);
 		if (!plane_state)
 			continue;
@@ -6513,7 +6514,7 @@ end:
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 static int sde_crtc_atomic_check(struct drm_crtc *crtc,
-		struct drm_atomic_state *atomic_state)
+		struct drm_atomic_commit *atomic_state)
 {
 	struct drm_crtc_state *state = NULL;
 

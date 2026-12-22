@@ -1509,7 +1509,7 @@ static int msm_dai_q6_dai_add_route(struct snd_soc_dai *dai)
 		pr_err("%s: Invalid params dai driver\n", __func__);
 		return -EINVAL;
 	}
-	dapm = snd_soc_component_get_dapm(dai->component);
+	dapm = snd_soc_component_to_dapm(dai->component);
 	memset(&intercon, 0, sizeof(intercon));
 	if (dai->driver->playback.stream_name) {
 		dev_dbg(dai->dev, "%s: add route for widget %s",
@@ -1518,7 +1518,7 @@ static int msm_dai_q6_dai_add_route(struct snd_soc_dai *dai)
 		if (dai->id == RT_PROXY_DAI_002_RX) {
 			/* The source DAI is optional on cards with only one proxy RX. */
 			aif_name = NULL;
-			for_each_card_rtds(dapm->card, rtd) {
+			for_each_card_rtds(snd_soc_dapm_to_card(dapm), rtd) {
 				cpu_dai = rtd->dai_link->num_cpus ?
 					  snd_soc_rtd_to_cpu(rtd, 0) : NULL;
 				if (cpu_dai && cpu_dai->id == RT_PROXY_DAI_003_RX &&
@@ -2937,7 +2937,7 @@ static int msm_dai_q6_spdif_dai_probe(struct snd_soc_dai *dai)
 			"%s: err add config ctl, DAI = %s\n",
 			__func__, dai->name);
 
-	dapm = snd_soc_component_get_dapm(dai->component);
+	dapm = snd_soc_component_to_dapm(dai->component);
 
 	memset(&intercon, 0, sizeof(intercon));
 	if (!rc && dai && dai->driver) {
@@ -3563,10 +3563,10 @@ static int msm_dai_q6_cdc_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	struct msm_dai_q6_dai_data *dai_data = dev_get_drvdata(dai->dev);
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
+	case SND_SOC_DAIFMT_CBC_CFC:
 		dai_data->port_config.i2s.ws_src = 1; /* CPU is master */
 		break;
-	case SND_SOC_DAIFMT_CBM_CFM:
+	case SND_SOC_DAIFMT_CBP_CFP:
 		dai_data->port_config.i2s.ws_src = 0; /* CPU is slave */
 		break;
 	default:
@@ -6649,11 +6649,11 @@ static int msm_dai_q6_mi2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	}
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
-	case SND_SOC_DAIFMT_CBM_CFS:
+	case SND_SOC_DAIFMT_CBC_CFC:
+	case SND_SOC_DAIFMT_CBP_CFC:
 		mi2s_dai_data->mi2s_dai.mi2s_dai_data.port_config.i2s.ws_src = 1;
 		break;
-	case SND_SOC_DAIFMT_CBM_CFM:
+	case SND_SOC_DAIFMT_CBP_CFP:
 		mi2s_dai_data->mi2s_dai.mi2s_dai_data.port_config.i2s.ws_src = 0;
 		break;
 	default:
@@ -7865,10 +7865,10 @@ static int msm_dai_q6_meta_mi2s_set_fmt(struct snd_soc_dai *dai,
 	}
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
+	case SND_SOC_DAIFMT_CBC_CFC:
 		dai_data->port_config.meta_i2s.ws_src = 1;
 		break;
-	case SND_SOC_DAIFMT_CBM_CFM:
+	case SND_SOC_DAIFMT_CBP_CFP:
 		dai_data->port_config.meta_i2s.ws_src = 0;
 		break;
 	default:

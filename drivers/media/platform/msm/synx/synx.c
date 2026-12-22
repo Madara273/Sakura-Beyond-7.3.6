@@ -80,7 +80,7 @@ const char *synx_fence_driver_name(struct dma_fence *fence)
 void synx_fence_release(struct dma_fence *fence)
 {
 	/* release the memory allocated during create */
-	kfree(fence->lock);
+	kfree(fence->extern_lock);
 	kfree(fence);
 	pr_debug("released synx backing fence %pK\n", fence);
 }
@@ -334,15 +334,18 @@ int synx_signal_fence(struct synx_coredata *synx_obj,
 		return -EINVAL;
 	}
 
-	spin_lock_irqsave(synx_obj->fence->lock, flags);
+	dma_fence_lock_irqsave(synx_obj->fence, flags);
 	/* set fence error to model {signal w/ error} */
 	if (status != SYNX_STATE_SIGNALED_SUCCESS)
 		dma_fence_set_error(synx_obj->fence, -status);
 
-	rc = dma_fence_signal_locked(synx_obj->fence);
-	if (rc)
+	if (dma_fence_test_signaled_flag(synx_obj->fence)) {
+		rc = -EINVAL;
 		pr_err("signaling object failed with err: %d\n", rc);
-	spin_unlock_irqrestore(synx_obj->fence->lock, flags);
+	} else {
+		dma_fence_signal_locked(synx_obj->fence);
+	}
+	dma_fence_unlock_irqrestore(synx_obj->fence, flags);
 
 	return rc;
 }

@@ -142,6 +142,14 @@ endif
 # $(obj) for including generated headers from checkin source files
 ifdef building_out_of_srctree
 _c_flags   += $(addprefix -I, $(src) $(obj))
+
+# The Lahaina vendor drivers still call helpers that this kernel has dropped.
+sakura-compat-dirs := techpack/% drivers/staging/qcacld-3.0% drivers/staging/qca-wifi-host-cmn% \
+	drivers/power/oplus_chg% drivers/input/oplus_fp_drivers% drivers/input/touchscreen/oplus% \
+	drivers/misc/tri_state_key% drivers/misc/aw8697_haptic% drivers/soc/oplus% drivers/char/adsprpc% \
+	drivers/nfc/% net/dns_optimizer% drivers/bus/mhi/% drivers/pci/controller%
+_c_flags   += $(if $(findstring /qti,/$(obj))$(filter $(sakura-compat-dirs),$(obj)), \
+	-include $(srctree)/include/linux/sakura_compat.h)
 _a_flags   += $(addprefix -I, $(src) $(obj))
 _cpp_flags += $(addprefix -I, $(src) $(obj))
 endif

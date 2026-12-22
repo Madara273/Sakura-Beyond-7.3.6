@@ -5592,8 +5592,8 @@ static int vibrator_init(struct aw_haptic *aw_haptic)
 		return ret;
 	}
 #endif
-	hrtimer_init(&aw_haptic->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	aw_haptic->timer.function = vibrator_timer_func;
+	hrtimer_setup(&aw_haptic->timer, vibrator_timer_func, CLOCK_MONOTONIC,
+		      HRTIMER_MODE_REL);
 	INIT_WORK(&aw_haptic->vibrator_work, vibrator_work_routine);
 	INIT_WORK(&aw_haptic->rtp_work, rtp_work_routine);
 	INIT_WORK(&aw_haptic->rtp_single_cycle_work, rtp_single_cycle_routine);
@@ -5906,7 +5906,7 @@ static int aw_file_mmap(struct file *filp, struct vm_area_struct *vma)
 
 #if LINUX_VERSION_CODE > KERNEL_VERSION(4, 7, 0)
 	/* only accept PROT_READ, PROT_WRITE and MAP_SHARED from the API of mmap */
-	vm_flags_t vm_flags = calc_vm_prot_bits(PROT_READ|PROT_WRITE, 0) | __calc_vm_flag_bits(filp, MAP_SHARED);
+	vm_flags_t vm_flags = calc_vm_prot_bits(PROT_READ|PROT_WRITE, 0) | calc_vm_flag_bits(filp, MAP_SHARED);
 	vm_flags |= current->mm->def_flags | VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC | VM_SHARED | VM_MAYSHARE;
 	if (vma && (pgprot_val(vma->vm_page_prot) != pgprot_val(vm_get_page_prot(vm_flags))))
 		return -EPERM;
@@ -6066,9 +6066,8 @@ static void haptic_init(struct aw_haptic *aw_haptic)
 	aw_haptic->haptic_audio.delay_val = 1;
 	aw_haptic->haptic_audio.timer_val = 21318;
 	INIT_LIST_HEAD(&(aw_haptic->haptic_audio.ctr_list));
-	hrtimer_init(&aw_haptic->haptic_audio.timer, CLOCK_MONOTONIC,
-		     HRTIMER_MODE_REL);
-	aw_haptic->haptic_audio.timer.function = audio_timer_func;
+	hrtimer_setup(&aw_haptic->haptic_audio.timer, audio_timer_func, CLOCK_MONOTONIC,
+		      HRTIMER_MODE_REL);
 	INIT_WORK(&aw_haptic->haptic_audio.work, audio_work_routine);
 	INIT_LIST_HEAD(&(aw_haptic->haptic_audio.list));
 	mutex_init(&aw_haptic->haptic_audio.lock);

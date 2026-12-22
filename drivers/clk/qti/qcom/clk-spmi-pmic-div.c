@@ -122,6 +122,17 @@ static long clk_spmi_pmic_div_round_rate(struct clk_hw *hw, unsigned long rate,
 	return *parent_rate / div;
 }
 
+static int clk_spmi_pmic_div_ro_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
+{
+	long rate = clk_spmi_pmic_div_round_rate(hw, req->rate, &req->best_parent_rate);
+
+	if (rate < 0)
+		return rate;
+
+	req->rate = rate;
+	return 0;
+}
+
 static unsigned long
 clk_spmi_pmic_div_recalc_rate(struct clk_hw *hw, unsigned long parent_rate)
 {
@@ -171,7 +182,7 @@ static const struct clk_ops clk_spmi_pmic_div_ops = {
 	.disable = clk_spmi_pmic_div_disable,
 	.set_rate = clk_spmi_pmic_div_set_rate,
 	.recalc_rate = clk_spmi_pmic_div_recalc_rate,
-	.round_rate = clk_spmi_pmic_div_round_rate,
+	.determine_rate = clk_spmi_pmic_div_ro_determine_rate,
 };
 
 struct spmi_pmic_div_clk_cc {

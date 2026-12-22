@@ -2105,7 +2105,7 @@ int sde_connector_get_dpms(struct drm_connector *connector)
 }
 
 int sde_connector_set_property_for_commit(struct drm_connector *connector,
-		struct drm_atomic_state *atomic_state,
+		struct drm_atomic_commit *atomic_state,
 		uint32_t property_idx, uint64_t value)
 {
 	struct drm_connector_state *state;
@@ -2737,7 +2737,7 @@ static int sde_connector_get_modes(struct drm_connector *connector)
 
 static enum drm_mode_status
 sde_connector_mode_valid(struct drm_connector *connector,
-		struct drm_display_mode *mode)
+		const struct drm_display_mode *mode)
 {
 	struct sde_connector *c_conn;
 	struct msm_resource_caps_info avail_res;
@@ -2754,7 +2754,8 @@ sde_connector_mode_valid(struct drm_connector *connector,
 	sde_connector_get_avail_res_info(connector, &avail_res);
 
 	if (c_conn->ops.mode_valid)
-		return c_conn->ops.mode_valid(connector, mode, c_conn->display,
+		return c_conn->ops.mode_valid(connector,
+				(struct drm_display_mode *)mode, c_conn->display,
 				&avail_res);
 
 	/* assume all modes okay by default */
@@ -2764,7 +2765,7 @@ sde_connector_mode_valid(struct drm_connector *connector,
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 static struct drm_encoder *
 sde_connector_atomic_best_encoder(struct drm_connector *connector,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct sde_connector *c_conn;
 	struct drm_encoder *encoder = NULL;
@@ -2808,7 +2809,7 @@ sde_connector_atomic_best_encoder(struct drm_connector *connector,
 #endif
 
 static int sde_connector_atomic_check(struct drm_connector *connector,
-		struct drm_atomic_state *state)
+		struct drm_atomic_commit *state)
 {
 	struct sde_connector *c_conn;
 

@@ -2222,7 +2222,7 @@ static int register_thermal_cooling_device(struct kgsl_device *device, struct de
 	if (ret)
 		goto err;
 
-	pwr->cooling_dev = thermal_of_cooling_device_register(np, name, device,
+	pwr->cooling_dev = thermal_of_cooling_device_register(np, 0, name, device,
 			&kgsl_cooling_ops);
 	if (IS_ERR(pwr->cooling_dev)) {
 		dev_pm_qos_remove_request(&pwr->pmqos_max_freq);

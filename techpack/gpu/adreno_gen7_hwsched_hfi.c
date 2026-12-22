@@ -4,6 +4,7 @@
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/sakura_fence.h>
 #include <linux/iommu.h>
 
 #include "adreno.h"
@@ -697,8 +698,7 @@ static void set_fence_signal_bit(struct adreno_device *adreno_dev,
 	char name[KGSL_FENCE_NAME_LEN];
 	char value[32] = "unknown";
 
-	if (fence->ops->timeline_value_str)
-		fence->ops->timeline_value_str(fence, value, sizeof(value));
+	kgsl_fence_timeline_value(fence, value, sizeof(value));
 
 	if (test_bit(DMA_FENCE_FLAG_SIGNALED_BIT, &fence->flags)) {
 		dev_err(gmu_pdev_dev,
@@ -2814,8 +2814,7 @@ static int _submit_hw_fence(struct adreno_device *adreno_dev,
 			obj->seq_no =  fence->seqno;
 		}
 		trace_adreno_input_hw_fence(drawobj->context->id, obj->ctxt_id,
-			obj->seq_no, obj->flags, fence->ops->get_timeline_name ?
-			fence->ops->get_timeline_name(fence) : "unknown");
+			obj->seq_no, obj->flags, sakura_fence_timeline_name(fence));
 
 		obj++;
 	}

@@ -387,7 +387,6 @@ config SM_VIDEOCC_8250
 config SM_VIDEOCC_8350
 	tristate "SM8350 Video Clock Controller"
 	depends on ARM64 || COMPILE_TEST
-	select SM_GCC_8350
 	select QCOM_GDSC
 	help
 	  Support for the video clock controller on SM8350 devices.

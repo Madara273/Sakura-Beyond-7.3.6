@@ -86,7 +86,3 @@ obj-$(CONFIG_FUJITSU_ES) += fjes/
 obj-$(CONFIG_USB4_NET) += thunderbolt/
 obj-$(CONFIG_NETDEVSIM) += netdevsim/
 obj-$(CONFIG_NET_FAILOVER) += net_failover.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out net_failover.o virtio_net.o,$(obj-y))
-obj-m := $(filter-out net_failover.o virtio_net.o,$(obj-m))

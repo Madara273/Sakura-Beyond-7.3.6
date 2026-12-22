@@ -42,7 +42,7 @@ obj-$(CONFIG_REGULATOR_COOLING_DEVICE) += regulator_cdev.o
 
 obj-$(CONFIG_QTI_CPU_PAUSE_COOLING_DEVICE) += thermal_pause.o
 
-obj-$(CONFIG_QTI_THERMAL_VENDOR_HOOK) += qti_thermal_vendor_hooks.o
+# The suspend hook of the thermal core is gone, it was only needed for hibernation
 
 obj-$(CONFIG_QTI_DYNAMIC_HW_THERMAL_TRIP) += qti_dynamic_hw_trip.o
 

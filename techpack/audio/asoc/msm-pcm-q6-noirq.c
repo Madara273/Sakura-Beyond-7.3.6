@@ -36,7 +36,7 @@
 #include "msm-pcm-q6-v2.h"
 #include "msm-pcm-routing-v2.h"
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 
 #define DRV_NAME "msm-pcm-q6-noirq"
 
@@ -1384,7 +1384,7 @@ static int msm_asoc_pcm_new(struct snd_soc_component *component, struct snd_soc_
 
 static struct snd_soc_component_driver msm_soc_component = {
 	.name			= DRV_NAME,
-	.pcm_construct		= msm_asoc_pcm_new,
+	.pcm_new		= msm_asoc_pcm_new,
 	.open           	= msm_pcm_open,
 	.prepare        	= msm_pcm_prepare,
 	.copy      		= msm_pcm_copy,

@@ -424,14 +424,14 @@ static int mdm_mi2s_startup(struct snd_pcm_substream *substream)
 				goto err;
 			}
 			ret = snd_soc_dai_set_fmt(cpu_dai,
-					SND_SOC_DAIFMT_CBS_CFS);
+					SND_SOC_DAIFMT_CBC_CFC);
 			if (ret < 0) {
 				pr_err("%s Set fmt for cpu dai failed\n",
 					__func__);
 				goto err;
 			}
 			ret = snd_soc_dai_set_fmt(codec_dai,
-					SND_SOC_DAIFMT_CBS_CFS);
+					SND_SOC_DAIFMT_CBC_CFC);
 			if (ret < 0)
 				pr_err("%s Set fmt for codec dai failed\n",
 					__func__);
@@ -453,7 +453,7 @@ static int mdm_mi2s_startup(struct snd_pcm_substream *substream)
 				goto err;
 			}
 			ret = snd_soc_dai_set_fmt(cpu_dai,
-					SND_SOC_DAIFMT_CBM_CFM);
+					SND_SOC_DAIFMT_CBP_CFP);
 			if (ret < 0) {
 				pr_err("%s Set fmt for cpu dai failed\n",
 					__func__);
@@ -619,7 +619,7 @@ static int mdm_sec_mi2s_startup(struct snd_pcm_substream *substream)
 				goto err;
 			}
 			ret = snd_soc_dai_set_fmt(cpu_dai,
-					SND_SOC_DAIFMT_CBS_CFS);
+					SND_SOC_DAIFMT_CBC_CFC);
 			if (ret < 0)
 				pr_err("%s Set fmt for cpu dai failed\n",
 					__func__);
@@ -641,7 +641,7 @@ static int mdm_sec_mi2s_startup(struct snd_pcm_substream *substream)
 				goto err;
 			}
 			ret = snd_soc_dai_set_fmt(cpu_dai,
-					SND_SOC_DAIFMT_CBM_CFM);
+					SND_SOC_DAIFMT_CBP_CFP);
 			if (ret < 0)
 				pr_err("%s Set fmt for cpu dai failed\n",
 					__func__);
@@ -1468,10 +1468,10 @@ static void mdm_ext_control(struct snd_soc_dapm_context *dapm)
 static int mdm_mi2s_set_spk(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct snd_soc_dapm_context *dapm;
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 
 	if (mdm_spk_control == ucontrol->value.integer.value[0])
 		return 0;
@@ -2314,7 +2314,7 @@ static int mdm_mi2s_audrx_init(struct snd_soc_pcm_runtime *rtd)
 	if (ret < 0)
 		goto done;
 
-	dapm = snd_soc_component_get_dapm(component);
+	dapm = snd_soc_component_to_dapm(component);
 	snd_soc_dapm_new_controls(dapm, mdm9607_dapm_widgets,
 				  ARRAY_SIZE(mdm9607_dapm_widgets));
 

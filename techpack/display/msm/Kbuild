@@ -116,9 +116,9 @@ ifeq ($(call cc-option-yn, -Wheader-guard),y)
 EXTRA_CFLAGS += -Wheader-guard
 endif
 
-ccflags-y +=  -Wno-attribute-warning -Wno-int-conversion \
+ccflags-y +=  -Wno-attribute-warning -Werror=int-conversion \
 			-Wno-sequence-point -Wnonnull -Wno-unused -Wno-format \
-			-Wno-implicit-function-declaration -Wmissing-prototypes
+			-Werror=implicit-function-declaration -Wmissing-prototypes
 
 ifneq ($(MODNAME), qdsp6v2)
 CHIP_NAME ?= $(MODNAME)

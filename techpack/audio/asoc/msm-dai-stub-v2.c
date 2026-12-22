@@ -83,7 +83,7 @@ static int msm_dai_stub_add_route(struct snd_soc_dai *dai)
 	struct snd_soc_dapm_route intercon;
 	struct snd_soc_dapm_context *dapm;
 	const char *aif_name;
-	dapm = snd_soc_component_get_dapm(dai->component);
+	dapm = snd_soc_component_to_dapm(dai->component);
 
 	memset(&intercon, 0, sizeof(intercon));
 	if (dai->driver->playback.stream_name) {

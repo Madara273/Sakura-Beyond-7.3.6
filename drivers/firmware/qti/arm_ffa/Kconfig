@@ -6,9 +6,6 @@
 
 menu "Firmware Drivers"
 
-source "drivers/firmware/qti/arm_scmi/Kconfig"
-source "drivers/firmware/qti/qcom/Kconfig"
-
 config ARM_FFA_TRANSPORT
 	tristate "Arm Firmware Framework for Armv8-A"
 	depends on OF

@@ -163,8 +163,8 @@ void sakura_limit_depth(blk_opf_t opf, struct blk_mq_alloc_data *data)
 				   share);
 }
 
-void sakura_depth_updated(struct blk_mq_hw_ctx *hctx)
+void sakura_depth_updated(struct request_queue *q)
 {
-	/* The controller can reduce any per-word allocation limit down to one. */
-	sbitmap_queue_min_shallow_depth(&hctx->sched_tags->bitmap_tags, 1);
+	/* The background share may shrink to a single tag. */
+	blk_mq_set_min_shallow_depth(q, 1);
 }

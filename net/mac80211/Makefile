@@ -69,7 +69,3 @@ obj-y += tests/
 mac80211-y += wbrf.o
 
 ccflags-y += -DDEBUG
-
-# Qualcomm platform providers
-obj-y := $(filter-out mac80211.o,$(obj-y))
-obj-m := $(filter-out mac80211.o,$(obj-m))

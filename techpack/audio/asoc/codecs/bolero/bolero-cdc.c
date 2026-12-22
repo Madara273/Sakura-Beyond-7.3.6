@@ -1308,7 +1308,7 @@ static int bolero_reg_dump_set(struct snd_kcontrol *kcontrol,
 	if (!kcontrol) {
 		return -1;
 	}
-	component = snd_soc_kcontrol_component(kcontrol);
+	component = snd_kcontrol_chip(kcontrol);
 
 	if (!component) {
 		return -1;

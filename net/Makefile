@@ -78,5 +78,5 @@ obj-$(CONFIG_NET_SHAPER)	+= shaper/
 obj-$(CONFIG_DNS_OPTIMIZER)	+= dns_optimizer/
 
 # Qualcomm platform providers
-obj-y := $(filter-out mac80211/ qrtr/,$(obj-y))
-obj-m := $(filter-out mac80211/ qrtr/,$(obj-m))
+obj-y := $(filter-out qrtr/,$(obj-y))
+obj-m := $(filter-out qrtr/,$(obj-m))

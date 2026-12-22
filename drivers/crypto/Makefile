@@ -46,7 +46,3 @@ obj-y += intel/
 obj-y += starfive/
 obj-y += cavium/
 obj-y += ti/
-
-# Qualcomm platform providers
-obj-y := $(filter-out qcom-rng.o,$(obj-y))
-obj-m := $(filter-out qcom-rng.o,$(obj-m))

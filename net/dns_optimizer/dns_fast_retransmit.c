@@ -160,7 +160,7 @@ static void event_queue_insert(struct dns_query_entry *e)
 	/* re-arm when this query is now the next to expire */
 	if (rb_first(&s_event_queue.root) == &e->rbnode) {
 		if (timer_pending(&s_event_queue.timer)) {
-			del_timer(&s_event_queue.timer);
+			timer_delete(&s_event_queue.timer);
 			atomic_set(&s_event_queue.state, 0);
 		}
 		event_queue_arm(e->expire_jiffies);
@@ -179,7 +179,7 @@ static void event_queue_remove(struct dns_query_entry *e)
 	RB_CLEAR_NODE(&e->rbnode);
 	if (first != &e->rbnode)
 		return;
-	del_timer(&s_event_queue.timer);
+	timer_delete(&s_event_queue.timer);
 	atomic_set(&s_event_queue.state, 0);
 	first = rb_first(&s_event_queue.root);
 	if (first)
@@ -594,7 +594,7 @@ int dns_fast_retransmit_init(void)
 				    ARRAY_SIZE(dns_fast_retransmit_netfilter_ops));
 	if (ret) {
 		pr_err("[%s]: nf_register_net_hooks fail:ret=%d\n", TAG, ret);
-		del_timer_sync(&s_entry_key_info_cleanup_timer);
+		timer_delete_sync(&s_entry_key_info_cleanup_timer);
 		return ret;
 	}
 	return 0;
@@ -609,8 +609,8 @@ void dns_fast_retransmit_exit(void)
 
 	nf_unregister_net_hooks(&init_net, dns_fast_retransmit_netfilter_ops,
 				ARRAY_SIZE(dns_fast_retransmit_netfilter_ops));
-	del_timer_sync(&s_entry_key_info_cleanup_timer);
-	del_timer_sync(&s_event_queue.timer);
+	timer_delete_sync(&s_entry_key_info_cleanup_timer);
+	timer_delete_sync(&s_event_queue.timer);
 
 	spin_lock_bh(&s_dns_entry_lock);
 	atomic_set(&s_event_queue.state, 0);

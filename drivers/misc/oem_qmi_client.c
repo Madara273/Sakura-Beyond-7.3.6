@@ -690,7 +690,7 @@ static int uim_qmi_new_server(struct qmi_handle *qmi,
 
 	OEM_QMI_MSG("enter\n");
 
-	ret = kernel_connect(qmi->sock, (struct sockaddr *)&sq, sizeof(sq), 0);
+	ret = kernel_connect(qmi->sock, (struct sockaddr_unsized *)&sq, sizeof(sq), 0);
 
 	if (ret < 0) {
 		OEM_QMI_ERR("failed to connect to remote service port\n");
@@ -744,7 +744,7 @@ static int oem_qmi_new_server(struct qmi_handle *qmi,
 
 	OEM_QMI_MSG("enter\n");
 
-	ret = kernel_connect(qmi->sock, (struct sockaddr *)&sq, sizeof(sq), 0);
+	ret = kernel_connect(qmi->sock, (struct sockaddr_unsized *)&sq, sizeof(sq), 0);
 
 	if (ret < 0) {
 		OEM_QMI_ERR("failed to connect to remote service port\n");

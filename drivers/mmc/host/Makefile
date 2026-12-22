@@ -115,7 +115,3 @@ endif
 
 obj-$(CONFIG_MMC_SDHCI_XENON)	+= sdhci-xenon-driver.o
 sdhci-xenon-driver-y		+= sdhci-xenon.o sdhci-xenon-phy.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out cqhci.o sdhci-msm.o,$(obj-y))
-obj-m := $(filter-out cqhci.o sdhci-msm.o,$(obj-m))

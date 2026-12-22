@@ -52,7 +52,3 @@ obj-$(CONFIG_DWMAC_INTEL)	+= dwmac-intel.o
 obj-$(CONFIG_DWMAC_LOONGSON)	+= dwmac-loongson.o
 obj-$(CONFIG_DWMAC_MOTORCOMM)	+= dwmac-motorcomm.o
 stmmac-pci-objs:= stmmac_pci.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out dwmac-qcom-ethqos.o stmmac-platform.o stmmac.o,$(obj-y))
-obj-m := $(filter-out dwmac-qcom-ethqos.o stmmac-platform.o stmmac.o,$(obj-m))

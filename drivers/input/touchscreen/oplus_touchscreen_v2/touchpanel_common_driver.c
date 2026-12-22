@@ -1536,7 +1536,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
 	ts->hw_res.irq_gpio = of_get_named_gpio(np, "irq-gpio", 0);
 
 	if (gpio_is_valid(ts->hw_res.irq_gpio)) {
-		rc = devm_gpio_request(dev, ts->hw_res.irq_gpio, "tp_irq_gpio");
+		rc = sakura_devm_gpio_request(dev, ts->hw_res.irq_gpio, "tp_irq_gpio");
 
 		if (rc) {
 			TP_INFO(ts->tp_index, "unable to request gpio [%d]\n", ts->hw_res.irq_gpio);
@@ -1549,7 +1549,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
 	/* reset gpio*/
 	ts->hw_res.reset_gpio = of_get_named_gpio(np, "reset-gpio", 0);
 	if (gpio_is_valid(ts->hw_res.reset_gpio)) {
-		rc = devm_gpio_request(dev, ts->hw_res.reset_gpio, "reset-gpio");
+		rc = sakura_devm_gpio_request(dev, ts->hw_res.reset_gpio, "reset-gpio");
 
 		if (rc) {
 			TP_INFO(ts->tp_index, "unable to request gpio [%d]\n", ts->hw_res.reset_gpio);
@@ -1679,7 +1679,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
 
 	} else {
 		if (gpio_is_valid(ts->hw_res.enable_avdd_gpio)) {
-			rc = devm_gpio_request(dev, ts->hw_res.enable_avdd_gpio, "vdd2v8-gpio");
+			rc = sakura_devm_gpio_request(dev, ts->hw_res.enable_avdd_gpio, "vdd2v8-gpio");
 
 			if (rc) {
 				TP_INFO(ts->tp_index, "unable to request gpio [%d] %d\n", ts->hw_res.enable_avdd_gpio, rc);
@@ -1694,7 +1694,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
 
 	} else {
 		if (gpio_is_valid(ts->hw_res.enable_vddi_gpio)) {
-			rc = devm_gpio_request(dev, ts->hw_res.enable_vddi_gpio, "vcc1v8-gpio");
+			rc = sakura_devm_gpio_request(dev, ts->hw_res.enable_vddi_gpio, "vcc1v8-gpio");
 
 			if (rc) {
 				TP_INFO(ts->tp_index, "unable to request gpio [%d], %d\n", ts->hw_res.enable_vddi_gpio, rc);
@@ -3033,8 +3033,8 @@ int register_common_touch_device(struct touchpanel_data *pdata)
 		if (ret < 0)
 			TP_INFO(ts->tp_index, "init get channels failed\n");
 		else {
-			hrtimer_init(&ts->temp_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-			ts->temp_timer.function = ts_get_temperature_timeout;
+			hrtimer_setup(&ts->temp_timer, ts_get_temperature_timeout, CLOCK_MONOTONIC,
+				      HRTIMER_MODE_REL);
 			INIT_WORK(&ts->get_temperature_work, tp_get_temperature_work);
 			hrtimer_start(&ts->temp_timer, ktime_set(15, 0), HRTIMER_MODE_REL);
 		}

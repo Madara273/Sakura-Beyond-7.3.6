@@ -402,19 +402,28 @@ static struct notifier_block pdc_notifier_block = {
 	.notifier_call = pdc_suspend_notifier,
 };
 
-static struct syscore_ops pdc_syscore_ops = {
-	.resume = pdc_resume,
+static void pdc_syscore_ops_resume(void *data)
+{
+	pdc_resume();
+}
+
+static const struct syscore_ops pdc_syscore_ops_table = {
+	.resume = pdc_syscore_ops_resume,
+};
+
+static struct syscore pdc_syscore_ops = {
+	.ops = &pdc_syscore_ops_table,
 };
 
 static int pdc_init_save_restore_config(void)
 {
 	u32 ret;
 
-	register_syscore_ops(&pdc_syscore_ops);
+	register_syscore(&pdc_syscore_ops);
 
 	ret = register_pm_notifier(&pdc_notifier_block);
 	if (ret)
-		unregister_syscore_ops(&pdc_syscore_ops);
+		unregister_syscore(&pdc_syscore_ops);
 
 	return ret;
 }

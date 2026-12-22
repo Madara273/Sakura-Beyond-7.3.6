@@ -39,7 +39,3 @@ obj-$(CONFIG_APPLE_DART) += apple-dart.o
 obj-$(CONFIG_PKVM_PVIOMMU) += pkvm-pviommu.o
 obj-$(CONFIG_VSI_IOMMU) += vsi-iommu.o
 obj-$(CONFIG_IOMMU_DEBUG_PAGEALLOC) += iommu-debug-pagealloc.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out virtio-iommu.o,$(obj-y))
-obj-m := $(filter-out virtio-iommu.o,$(obj-m))

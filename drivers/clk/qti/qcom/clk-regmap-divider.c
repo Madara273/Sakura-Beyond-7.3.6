@@ -38,6 +38,17 @@ static long div_round_ro_rate(struct clk_hw *hw, unsigned long rate,
 				     CLK_DIVIDER_ROUND_CLOSEST, val);
 }
 
+static int div_ro_determine_rate2(struct clk_hw *hw, struct clk_rate_request *req)
+{
+	long rate = div_round_ro_rate(hw, req->rate, &req->best_parent_rate);
+
+	if (rate < 0)
+		return rate;
+
+	req->rate = rate;
+	return 0;
+}
+
 static long div_round_rate(struct clk_hw *hw, unsigned long rate,
 			   unsigned long *prate)
 {
@@ -47,6 +58,17 @@ static long div_round_rate(struct clk_hw *hw, unsigned long rate,
 				  divider->width,
 				  CLK_DIVIDER_ROUND_CLOSEST |
 				  divider->flags);
+}
+
+static int div_ro_determine_rate(struct clk_hw *hw, struct clk_rate_request *req)
+{
+	long rate = div_round_rate(hw, req->rate, &req->best_parent_rate);
+
+	if (rate < 0)
+		return rate;
+
+	req->rate = rate;
+	return 0;
 }
 
 static int div_set_rate(struct clk_hw *hw, unsigned long rate,
@@ -124,14 +146,14 @@ static int clk_regmap_div_init(struct clk_hw *hw)
 }
 
 const struct clk_ops clk_regmap_div_ops = {
-	.round_rate = div_round_rate,
+	.determine_rate = div_ro_determine_rate,
 	.set_rate = div_set_rate,
 	.recalc_rate = div_recalc_rate,
 };
 EXPORT_SYMBOL_GPL(clk_regmap_div_ops);
 
 const struct clk_ops clk_regmap_div_ro_ops = {
-	.round_rate = div_round_ro_rate,
+	.determine_rate = div_ro_determine_rate2,
 	.recalc_rate = div_recalc_rate,
 	.init = clk_regmap_div_init,
 	.debug_init = clk_common_debug_init,

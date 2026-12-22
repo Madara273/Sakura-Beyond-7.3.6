@@ -200,5 +200,5 @@ obj-$(CONFIG_DIBS)		+= dibs/
 obj-$(CONFIG_S390)		+= s390/
 
 # Qualcomm platform providers
-obj-y := $(filter-out hwmon/ hwtracing/coresight/ hwtracing/stm/ slimbus/,$(obj-y))
-obj-m := $(filter-out hwmon/ hwtracing/coresight/ hwtracing/stm/ slimbus/,$(obj-m))
+obj-y := $(filter-out hwtracing/coresight/ hwtracing/stm/ slimbus/,$(obj-y))
+obj-m := $(filter-out hwtracing/coresight/ hwtracing/stm/ slimbus/,$(obj-m))

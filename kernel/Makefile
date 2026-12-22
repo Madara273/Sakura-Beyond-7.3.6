@@ -207,7 +207,3 @@ $(obj)/kheaders.md5: $(obj)/kheaders-srclist FORCE
 	$(call filechk,kheaders_md5sum)
 
 clean-files := kheaders.md5 kheaders-srclist kheaders-objlist
-
-# Qualcomm platform providers
-obj-y := $(filter-out torture.o,$(obj-y))
-obj-m := $(filter-out torture.o,$(obj-m))

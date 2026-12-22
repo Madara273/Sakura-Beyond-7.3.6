@@ -632,7 +632,7 @@ static int oplus_chg_gki_init_psy(struct oplus_gki_device *dev)
 	int rc;
 
 	psy_cfg.drv_data = dev;
-	psy_cfg.of_node = dev->dev->of_node;
+	psy_cfg.fwnode = dev_fwnode(dev->dev);
 	dev->batt_psy = devm_power_supply_register(dev->dev,
 			&batt_psy_desc, &psy_cfg);
 	if (IS_ERR(dev->batt_psy)) {

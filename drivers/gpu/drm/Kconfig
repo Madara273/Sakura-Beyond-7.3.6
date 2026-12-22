@@ -173,6 +173,7 @@ config DRM_DEBUG_MODESET_LOCK
 config DRM_CLIENT
 	bool
 	depends on DRM
+	default y
 	help
 	  Enables support for DRM clients. DRM drivers that need
 	  struct drm_client_dev and its interfaces should select this

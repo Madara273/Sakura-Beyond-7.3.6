@@ -98,13 +98,10 @@ source "drivers/remoteproc/qti/Kconfig"
 
 source "drivers/rpmsg/qti/Kconfig"
 
-source "drivers/soc/qti/qcom/dcvs/Kconfig"
 
 source "drivers/soc/qti/qcom/Kconfig"
 
-source "drivers/soc/qti/qcom/mem_buf/Kconfig"
 
-source "drivers/soc/qti/qcom/memshare/Kconfig"
 
 source "drivers/spi/qti/Kconfig"
 
@@ -120,9 +117,7 @@ source "drivers/ufs/qti/host/Kconfig"
 
 source "drivers/uio/qti/Kconfig"
 
-source "drivers/usb/qti/dwc3/Kconfig"
 
-source "drivers/usb/qti/gadget/Kconfig"
 
 source "drivers/usb/qti/Kconfig"
 

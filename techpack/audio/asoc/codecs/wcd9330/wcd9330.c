@@ -748,7 +748,7 @@ static int tomtom_update_uhqa_mode(struct snd_soc_component *component, int path
 static int tomtom_get_anc_slot(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = tomtom->anc_slot;
@@ -758,7 +758,7 @@ static int tomtom_get_anc_slot(struct snd_kcontrol *kcontrol,
 static int tomtom_put_anc_slot(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(component);
 
 	tomtom->anc_slot = ucontrol->value.integer.value[0];
@@ -768,7 +768,7 @@ static int tomtom_put_anc_slot(struct snd_kcontrol *kcontrol,
 static int tomtom_get_anc_func(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = (tomtom->anc_func ? 1 : 0);
@@ -778,9 +778,9 @@ static int tomtom_get_anc_func(struct snd_kcontrol *kcontrol,
 static int tomtom_put_anc_func(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(component);
-	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
 
 	mutex_lock(&tomtom->codec_mutex);
 	tomtom->anc_func = (!ucontrol->value.integer.value[0] ? false : true);
@@ -819,7 +819,7 @@ static int tomtom_get_iir_enable_audio_mixer(
 					struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
 	int band_idx = ((struct soc_multi_mixer_control *)
@@ -839,7 +839,7 @@ static int tomtom_put_iir_enable_audio_mixer(
 					struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
 	int band_idx = ((struct soc_multi_mixer_control *)
@@ -903,7 +903,7 @@ static int tomtom_get_iir_band_audio_mixer(
 					struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
 	int band_idx = ((struct soc_multi_mixer_control *)
@@ -964,7 +964,7 @@ static int tomtom_put_iir_band_audio_mixer(
 					struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
 	int band_idx = ((struct soc_multi_mixer_control *)
@@ -1009,7 +1009,7 @@ static int tomtom_get_compander(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	int comp = ((struct soc_multi_mixer_control *)
 		    kcontrol->private_value)->shift;
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(component);
@@ -1021,7 +1021,7 @@ static int tomtom_get_compander(struct snd_kcontrol *kcontrol,
 static int tomtom_set_compander(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(component);
 	int comp = ((struct soc_multi_mixer_control *)
 		    kcontrol->private_value)->shift;
@@ -1349,7 +1349,7 @@ static int tomtom_mad_input_get(struct snd_kcontrol *kcontrol,
 	struct snd_ctl_elem_value *ucontrol)
 {
 	u8 tomtom_mad_input;
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 
 	tomtom_mad_input = snd_soc_component_read(component, TOMTOM_A_CDC_MAD_INP_SEL);
 
@@ -1368,7 +1368,7 @@ static int tomtom_mad_input_put(struct snd_kcontrol *kcontrol,
 {
 	u8 tomtom_mad_input;
 	u16 micb_int_reg, micb_4_int_reg;
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct snd_soc_card *card = component->card;
 	char mad_amic_input_widget[6];
 	u32 adc;
@@ -1733,7 +1733,7 @@ static int tomtom_pa_gain_get(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	u8 ear_pa_gain;
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 
 	ear_pa_gain = snd_soc_component_read(component, TOMTOM_A_RX_EAR_GAIN);
 
@@ -1750,7 +1750,7 @@ static int tomtom_pa_gain_put(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	u8 ear_pa_gain;
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 
 	pr_debug("%s: ucontrol->value.integer.value[0]  = %ld\n", __func__,
 			ucontrol->value.integer.value[0]);
@@ -1814,7 +1814,7 @@ static int tomtom_hph_impedance_get(struct snd_kcontrol *kcontrol,
 	uint32_t zl, zr;
 	bool hphr;
 	struct soc_multi_mixer_control *mc;
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *priv = snd_soc_component_get_drvdata(component);
 
 	mc = (struct soc_multi_mixer_control *)(kcontrol->private_value);
@@ -1837,7 +1837,7 @@ static const struct snd_kcontrol_new impedance_detect_controls[] = {
 static int tomtom_get_hph_type(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct tomtom_priv *priv = snd_soc_component_get_drvdata(component);
 	struct wcd9xxx_mbhc *mbhc;
 
@@ -2282,7 +2282,7 @@ static int wcd9330_put_dec_enum(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 
-	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_widget(kcontrol);
+	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
 	unsigned int dec_mux, decimator;
@@ -2495,7 +2495,7 @@ static const struct snd_kcontrol_new aif4_vi_switch =
 static int slim_tx_mixer_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_widget(kcontrol);
+	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(widget->dapm);
 	struct tomtom_priv *tomtom_p = snd_soc_component_get_drvdata(component);
 
@@ -2506,7 +2506,7 @@ static int slim_tx_mixer_get(struct snd_kcontrol *kcontrol,
 static int slim_tx_mixer_put(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_widget(kcontrol);
+	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(widget->dapm);
 	struct tomtom_priv *tomtom_p = snd_soc_component_get_drvdata(component);
 	struct wcd9xxx *core = dev_get_drvdata(component->dev->parent);
@@ -2597,7 +2597,7 @@ static int slim_tx_mixer_put(struct snd_kcontrol *kcontrol,
 static int slim_rx_mux_get(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_widget(kcontrol);
+	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(widget->dapm);
 	struct tomtom_priv *tomtom_p = snd_soc_component_get_drvdata(component);
 
@@ -2612,7 +2612,7 @@ static const char *const slim_rx_mux_text[] = {
 static int slim_rx_mux_put(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_widget(kcontrol);
+	struct snd_soc_dapm_widget *widget = snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(widget->dapm);
 	struct tomtom_priv *tomtom_p = snd_soc_component_get_drvdata(component);
 	struct wcd9xxx *core = dev_get_drvdata(component->dev->parent);
@@ -3611,13 +3611,13 @@ static int tomtom_enable_mbhc_micbias(struct snd_soc_component *component, bool 
 	}
 
 	if (enable)
-		rc = snd_soc_dapm_force_enable_pin(snd_soc_component_get_dapm(component),
+		rc = snd_soc_dapm_force_enable_pin(snd_soc_component_to_dapm(component),
 					     DAPM_MICBIAS2_EXTERNAL_STANDALONE);
 	else
-		rc = snd_soc_dapm_disable_pin(snd_soc_component_get_dapm(component),
+		rc = snd_soc_dapm_disable_pin(snd_soc_component_to_dapm(component),
 					     DAPM_MICBIAS2_EXTERNAL_STANDALONE);
 	if (!rc)
-		snd_soc_dapm_sync(snd_soc_component_get_dapm(component));
+		snd_soc_dapm_sync(snd_soc_component_to_dapm(component));
 	pr_debug("%s: leave ret %d\n", __func__, rc);
 	return rc;
 }
@@ -5271,7 +5271,7 @@ static int tomtom_set_dai_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	struct tomtom_priv *tomtom = snd_soc_component_get_drvdata(dai->component);
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
+	case SND_SOC_DAIFMT_CBC_CFC:
 		/* CPU is master */
 		if (tomtom->intf_type == WCD9XXX_INTERFACE_TYPE_I2C) {
 			if (dai->id == AIF1_CAP)
@@ -5284,7 +5284,7 @@ static int tomtom_set_dai_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 					TOMTOM_I2S_MASTER_MODE_MASK, 0);
 		}
 		break;
-	case SND_SOC_DAIFMT_CBM_CFM:
+	case SND_SOC_DAIFMT_CBP_CFP:
 	/* CPU is slave */
 		if (tomtom->intf_type == WCD9XXX_INTERFACE_TYPE_I2C) {
 			val = TOMTOM_I2S_MASTER_MODE_MASK;
@@ -8524,7 +8524,7 @@ static int tomtom_codec_probe(struct snd_soc_component *component)
 	struct tomtom_priv *tomtom;
 	struct wcd9xxx_pdata *pdata;
 	struct wcd9xxx *wcd9xxx;
-	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_to_dapm(component);
 	int ret = 0;
 	int i, rco_clk_rate;
 	void *ptr = NULL;

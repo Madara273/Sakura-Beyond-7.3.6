@@ -123,7 +123,7 @@ static void tri_key_dev_work(struct work_struct *work)
 		}
 		return;
 	} else {
-		if (!del_timer(&trikey_data->s_timer))
+		if (!timer_delete(&trikey_data->s_timer))
 			TRI_KEY_LOG("timer already expired for floating state\n");
 	}
 	if (!key[0] && !key[1] && !key[2])

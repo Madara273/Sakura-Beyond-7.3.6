@@ -185,5 +185,5 @@ obj-$(CONFIG_ARCH_ZYNQ)			+= zynq/
 obj-$(CONFIG_COMMON_CLK_ZYNQMP)         += zynqmp/
 
 # Qualcomm platform providers
-obj-y := $(filter-out clk-scmi.o qcom/,$(obj-y))
-obj-m := $(filter-out clk-scmi.o qcom/,$(obj-m))
+obj-y := $(filter-out qcom/,$(obj-y))
+obj-m := $(filter-out qcom/,$(obj-m))

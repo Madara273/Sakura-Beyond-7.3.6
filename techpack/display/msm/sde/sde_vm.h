@@ -96,7 +96,7 @@ struct sde_vm_ops {
 	 * @return - return 0 on success
 	 */
 	int (*vm_prepare_commit)(struct sde_kms *sde_kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 
 	/**
 	 * vm_post_commit - hook to handle operations after
@@ -106,7 +106,7 @@ struct sde_vm_ops {
 	 * @return - return 0 on success
 	 */
 	int (*vm_post_commit)(struct sde_kms *sde_kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 
 	/**
 	 * vm_deinit - deinitialize VM layer
@@ -174,7 +174,7 @@ struct sde_vm_ops {
 	 * @state: current update atomic commit state
 	 */
 	int (*vm_resource_init)(struct sde_kms *sde_kms,
-			struct drm_atomic_state *state);
+			struct drm_atomic_commit *state);
 };
 
 /**

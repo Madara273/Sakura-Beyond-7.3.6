@@ -352,7 +352,7 @@ static int qcom_msi_alloc_domains(struct qcom_msi *msi)
 		return -ENOMEM;
 	}
 
-	msi->msi_domain = pci_msi_create_irq_domain(of_node_to_fwnode(msi->dev->of_node),
+	msi->msi_domain = pci_msi_create_irq_domain(of_fwnode_handle(msi->dev->of_node),
 					&qcom_msi_domain_info, msi->inner_domain);
 	if (!msi->msi_domain) {
 		dev_err(msi->dev, "failed to create MSI domain\n");

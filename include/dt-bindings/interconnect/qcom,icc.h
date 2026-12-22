@@ -14,7 +14,15 @@
 #define QCOM_ICC_BUCKET_AMC		0
 #define QCOM_ICC_BUCKET_WAKE		1
 #define QCOM_ICC_BUCKET_SLEEP		2
-#define QCOM_ICC_NUM_BUCKETS		3
+/* Power state buckets of the display, camera and PCIe resource managers */
+#define QCOM_ICC_TAG_PWR_ST_0		(1 << 0)
+#define QCOM_ICC_TAG_PWR_ST_1		(1 << 1)
+#define QCOM_ICC_TAG_PWR_ST_2		(1 << 2)
+#define QCOM_ICC_TAG_PWR_ST_3		(1 << 3)
+#define QCOM_ICC_TAG_PWR_ST_4		(1 << 4)
+#define QCOM_ICC_TAG_PERF_MODE		(1 << 8)
+
+#define QCOM_ICC_NUM_BUCKETS		5
 
 #define QCOM_ICC_TAG_AMC		(1 << QCOM_ICC_BUCKET_AMC)
 #define QCOM_ICC_TAG_WAKE		(1 << QCOM_ICC_BUCKET_WAKE)

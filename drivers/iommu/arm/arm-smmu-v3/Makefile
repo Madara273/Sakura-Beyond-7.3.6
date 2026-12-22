@@ -27,7 +27,3 @@ clean-files += pkvm/pv/hyp.lds pkvm/pv/hyp-reloc.S
 endif
 
 obj-$(CONFIG_ARM_SMMU_V3_KUNIT_TEST) += arm-smmu-v3-test.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out arm_smmu_v3.o,$(obj-y))
-obj-m := $(filter-out arm_smmu_v3.o,$(obj-m))

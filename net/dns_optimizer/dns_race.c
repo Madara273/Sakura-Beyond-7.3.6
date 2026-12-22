@@ -250,11 +250,11 @@ static struct sock *race_dns_sock(struct sk_buff *skb, bool v6)
 	if (v6)
 		sk = __udp6_lib_lookup(net, &ipv6_hdr(skb)->saddr, uh->source,
 				       &ipv6_hdr(skb)->daddr, uh->dest, inet6_iif(skb),
-				       0, &udp_table, skb);
+				       0, skb);
 	else
 		sk = __udp4_lib_lookup(net, ip_hdr(skb)->saddr, uh->source,
 				       ip_hdr(skb)->daddr, uh->dest, inet_iif(skb),
-				       0, &udp_table, skb);
+				       0, skb);
 	if (!sk)
 		race_dbg("skb_dns_v%c_check: sk is null\n", v6 ? '6' : '4');
 	return sk;
@@ -671,7 +671,7 @@ void dns_race_set_enable(bool enable)
 	if (enable) {
 		mod_timer(&s_race_check_timer, jiffies + RACE_CHECK_PERIOD);
 	} else {
-		del_timer_sync(&s_race_check_timer);
+		timer_delete_sync(&s_race_check_timer);
 		dns_race_clear_all_maps();
 	}
 }
@@ -697,6 +697,6 @@ void dns_race_exit(void)
 {
 	nf_unregister_net_hooks(&init_net, dns_race_netfilter_ops,
 				ARRAY_SIZE(dns_race_netfilter_ops));
-	del_timer_sync(&s_race_check_timer);
+	timer_delete_sync(&s_race_check_timer);
 	dns_race_clear_all_maps();
 }

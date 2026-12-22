@@ -1374,8 +1374,8 @@ static void ucsi_partner_change(struct ucsi_connector *con)
 		u_role = USB_ROLE_NONE;
 
 	dev_info_ratelimited(con->ucsi->dev,
-		"boot diagnostic: C%d status %04x change %04x role %d at %s\n",
-		con->num, con->status.flags, con->status.change, u_role, __func__);
+		"boot diagnostic: C%d change %04x role %d at %s\n",
+		con->num, (u16)UCSI_CONSTAT(con, CHANGE), u_role, __func__);
 	ret = usb_role_switch_set_role(con->usb_role_sw, u_role);
 	if (ret)
 		dev_err(con->ucsi->dev, "con:%d: failed to set usb role:%d\n",
@@ -1971,8 +1971,8 @@ static int ucsi_register_port(struct ucsi *ucsi, struct ucsi_connector *con)
 		u_role = USB_ROLE_NONE;
 
 	dev_info_ratelimited(con->ucsi->dev,
-		"boot diagnostic: C%d status %04x change %04x role %d at %s\n",
-		con->num, con->status.flags, con->status.change, u_role, __func__);
+		"boot diagnostic: C%d change %04x role %d at %s\n",
+		con->num, (u16)UCSI_CONSTAT(con, CHANGE), u_role, __func__);
 	ret = usb_role_switch_set_role(con->usb_role_sw, u_role);
 	if (ret) {
 		dev_err(ucsi->dev, "con:%d: failed to set usb role:%d\n",

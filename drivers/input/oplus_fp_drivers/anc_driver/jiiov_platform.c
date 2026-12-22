@@ -475,7 +475,7 @@ static inline int anc_request_named_gpio(struct anc_data *data, const char *labe
     }
     *gpio = rc;
 
-    rc = devm_gpio_request(dev, *gpio, label);
+    rc = sakura_devm_gpio_request(dev, *gpio, label);
     if (rc) {
         dev_err(dev, "Failed to request gpio %d\n", *gpio);
         return rc;

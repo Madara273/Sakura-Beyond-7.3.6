@@ -272,7 +272,7 @@ static int fe_dai_probe(struct snd_soc_dai *dai)
 		pr_err("%s invalid params\n", __func__);
 		return -EINVAL;
 	}
-	dapm = snd_soc_component_get_dapm(dai->component);
+	dapm = snd_soc_component_to_dapm(dai->component);
 	memset(&intercon, 0, sizeof(intercon));
 	if (dai->driver->playback.stream_name) {
 		dev_dbg(dai->dev, "%s add route for widget %s",

@@ -85,7 +85,7 @@ int synx_util_init_group_coredata(struct synx_coredata *synx_obj,
 		return -EINVAL;
 
 	array = dma_fence_array_create(num_objs, fences,
-				synx_dev->dma_context, 1, false);
+				synx_dev->dma_context, 1);
 	if (!array)
 		return -EINVAL;
 
@@ -248,7 +248,7 @@ int synx_util_activate(struct synx_coredata *synx_obj)
 		return 0;
 
 	/* move synx to ACTIVE state and register cb for merged object */
-	dma_fence_enable_sw_signaling(synx_obj->fence);
+	dma_fence_enable_signaling(synx_obj->fence);
 	return 0;
 }
 

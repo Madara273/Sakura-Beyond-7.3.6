@@ -55,7 +55,3 @@ obj-$(CONFIG_HW_RANDOM_ROCKCHIP) += rockchip-rng.o
 obj-$(CONFIG_HW_RANDOM_JH7110) += jh7110-trng.o
 obj-$(CONFIG_HW_RANDOM_XILINX) += xilinx-trng.o
 obj-$(CONFIG_HW_RANDOM_QCOM) += qcom-rng.o
-
-# Qualcomm platform providers
-obj-y := $(filter-out virtio-rng.o,$(obj-y))
-obj-m := $(filter-out virtio-rng.o,$(obj-m))

@@ -844,7 +844,7 @@ static int tavil_get_anc_slot(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = tavil->anc_slot;
@@ -855,7 +855,7 @@ static int tavil_put_anc_slot(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	tavil->anc_slot = ucontrol->value.integer.value[0];
@@ -866,7 +866,7 @@ static int tavil_get_anc_func(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = (tavil->anc_func == true ? 1 : 0);
@@ -877,10 +877,10 @@ static int tavil_put_anc_func(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	struct snd_soc_dapm_context *dapm =
-			snd_soc_component_get_dapm(component);
+			snd_soc_component_to_dapm(component);
 
 	mutex_lock(&tavil->codec_mutex);
 	tavil->anc_func = (!ucontrol->value.integer.value[0] ? false : true);
@@ -1137,7 +1137,7 @@ static int tavil_get_clkmode(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
 
 	if (test_bit(CLK_MODE, &tavil_p->status_mask))
@@ -1155,7 +1155,7 @@ static int tavil_put_clkmode(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
 
 	if (ucontrol->value.enumerated.item[0])
@@ -1173,7 +1173,7 @@ static int tavil_vi_feed_mixer_get(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1187,7 +1187,7 @@ static int tavil_vi_feed_mixer_put(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1239,7 +1239,7 @@ static int slim_tx_mixer_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-			snd_soc_dapm_kcontrol_widget(kcontrol);
+			snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1252,7 +1252,7 @@ static int slim_tx_mixer_put(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-			snd_soc_dapm_kcontrol_widget(kcontrol);
+			snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1334,7 +1334,7 @@ static int i2s_tx_mixer_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1347,7 +1347,7 @@ static int i2s_tx_mixer_put(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1423,7 +1423,7 @@ static int slim_rx_mux_get(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -1437,7 +1437,7 @@ static int slim_rx_mux_put(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -2720,7 +2720,7 @@ static int i2s_rx_mux_get(struct snd_kcontrol *kcontrol,
 			  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -2734,7 +2734,7 @@ static int i2s_rx_mux_put(struct snd_kcontrol *kcontrol,
 			  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -5285,15 +5285,15 @@ int tavil_codec_enable_standalone_micbias(struct snd_soc_component *component,
 
 	if (enable)
 		rc = snd_soc_dapm_force_enable_pin(
-					snd_soc_component_get_dapm(component),
+					snd_soc_component_to_dapm(component),
 					micb_names[micb_index]);
 	else
 		rc = snd_soc_dapm_disable_pin(
-					snd_soc_component_get_dapm(component),
+					snd_soc_component_to_dapm(component),
 					micb_names[micb_index]);
 
 	if (!rc)
-		snd_soc_dapm_sync(snd_soc_component_get_dapm(component));
+		snd_soc_dapm_sync(snd_soc_component_to_dapm(component));
 	else
 		dev_err(component->dev, "%s: micbias%d force %s pin failed\n",
 			__func__, micb_num, (enable ? "enable" : "disable"));
@@ -5679,7 +5679,7 @@ static int tavil_iir_enable_audio_mixer_get(struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-				snd_soc_kcontrol_component(kcontrol);
+				snd_kcontrol_chip(kcontrol);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
 	int band_idx = ((struct soc_multi_mixer_control *)
@@ -5701,7 +5701,7 @@ static int tavil_iir_enable_audio_mixer_put(struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
@@ -5774,7 +5774,7 @@ static int tavil_iir_band_audio_mixer_get(struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
 	int band_idx = ((struct soc_multi_mixer_control *)
@@ -5835,7 +5835,7 @@ static int tavil_iir_band_audio_mixer_put(struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	int iir_idx = ((struct soc_multi_mixer_control *)
 					kcontrol->private_value)->reg;
@@ -5892,7 +5892,7 @@ static int tavil_compander_get(struct snd_kcontrol *kcontrol,
 {
 
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	int comp = ((struct soc_multi_mixer_control *)
 		    kcontrol->private_value)->shift;
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
@@ -5905,7 +5905,7 @@ static int tavil_compander_put(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	int comp = ((struct soc_multi_mixer_control *)
 		    kcontrol->private_value)->shift;
@@ -5947,7 +5947,7 @@ static int tavil_hph_asrc_mode_put(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	int index = -EINVAL;
 
@@ -5967,7 +5967,7 @@ static int tavil_hph_asrc_mode_get(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	int val = 0;
 	int index = -EINVAL;
@@ -5989,7 +5989,7 @@ static int tavil_hph_idle_detect_get(struct snd_kcontrol *kcontrol,
 				     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	int val = 0;
 
@@ -6005,7 +6005,7 @@ static int tavil_hph_idle_detect_put(struct snd_kcontrol *kcontrol,
 				     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	if (tavil)
@@ -6019,7 +6019,7 @@ static int tavil_dmic_pin_mode_get(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	u16 dmic_pin;
 	u8 reg_val, pinctl_position;
 
@@ -6039,7 +6039,7 @@ static int tavil_dmic_pin_mode_put(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	u16 ctl_reg, cfg_reg, dmic_pin;
 	u8 ctl_val, cfg_val, pinctl_position, pinctl_mode, mask;
@@ -6093,7 +6093,7 @@ static int tavil_amic_pwr_lvl_get(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	u16 amic_reg = 0;
 
 	if (!strcmp(kcontrol->id.name, "AMIC_1_2 PWR MODE"))
@@ -6113,7 +6113,7 @@ static int tavil_amic_pwr_lvl_put(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	u32 mode_val;
 	u16 amic_reg = 0;
 
@@ -6147,7 +6147,7 @@ static int tavil_mad_input_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	u8 tavil_mad_input;
 
 	tavil_mad_input = snd_soc_component_read32(
@@ -6164,7 +6164,7 @@ static int tavil_mad_input_put(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct snd_soc_card *card = component->card;
 	u8 tavil_mad_input;
 	char mad_amic_input_widget[6];
@@ -6291,7 +6291,7 @@ static int tavil_ear_pa_gain_get(struct snd_kcontrol *kcontrol,
 {
 	u8 ear_pa_gain;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 
 	ear_pa_gain = snd_soc_component_read32(component, WCD934X_ANA_EAR);
 
@@ -6310,7 +6310,7 @@ static int tavil_ear_pa_gain_put(struct snd_kcontrol *kcontrol,
 {
 	u8 ear_pa_gain;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 
 	dev_dbg(component->dev, "%s: ucontrol->value.integer.value[0]  = %ld\n",
 			__func__, ucontrol->value.integer.value[0]);
@@ -6326,7 +6326,7 @@ static int tavil_ear_spkr_pa_gain_get(struct snd_kcontrol *kcontrol,
 				      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = tavil->ear_spkr_gain;
@@ -6341,7 +6341,7 @@ static int tavil_ear_spkr_pa_gain_put(struct snd_kcontrol *kcontrol,
 				      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	tavil->ear_spkr_gain =  ucontrol->value.integer.value[0];
@@ -6357,7 +6357,7 @@ static int tavil_spkr_left_boost_stage_get(struct snd_kcontrol *kcontrol,
 {
 	u8 bst_state_max = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 
 	bst_state_max = snd_soc_component_read32(
 				component, WCD934X_CDC_BOOST0_BOOST_CTL);
@@ -6374,7 +6374,7 @@ static int tavil_spkr_left_boost_stage_put(struct snd_kcontrol *kcontrol,
 {
 	u8 bst_state_max;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 
 	dev_dbg(component->dev, "%s: ucontrol->value.integer.value[0]  = %ld\n",
 			__func__, ucontrol->value.integer.value[0]);
@@ -6390,7 +6390,7 @@ static int tavil_spkr_right_boost_stage_get(struct snd_kcontrol *kcontrol,
 {
 	u8 bst_state_max = 0;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 
 	bst_state_max = snd_soc_component_read32(component,
 				WCD934X_CDC_BOOST1_BOOST_CTL);
@@ -6407,7 +6407,7 @@ static int tavil_spkr_right_boost_stage_put(struct snd_kcontrol *kcontrol,
 {
 	u8 bst_state_max;
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 
 	dev_dbg(component->dev, "%s: ucontrol->value.integer.value[0]  = %ld\n",
 			__func__, ucontrol->value.integer.value[0]);
@@ -6422,7 +6422,7 @@ static int tavil_rx_hph_mode_get(struct snd_kcontrol *kcontrol,
 				 struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = tavil->hph_mode;
@@ -6433,7 +6433,7 @@ static int tavil_rx_hph_mode_put(struct snd_kcontrol *kcontrol,
 				 struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct tavil_priv *tavil = snd_soc_component_get_drvdata(component);
 	u32 mode_val;
 
@@ -6793,7 +6793,7 @@ static int tavil_dec_enum_put(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-			snd_soc_dapm_kcontrol_widget(kcontrol);
+			snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
@@ -6854,7 +6854,7 @@ static int tavil_int_dem_inp_mux_put(struct snd_kcontrol *kcontrol,
 				     struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_widget *widget =
-		snd_soc_dapm_kcontrol_widget(kcontrol);
+		snd_soc_dapm_kcontrol_to_widget(kcontrol);
 	struct snd_soc_component *component =
 			snd_soc_dapm_to_component(widget->dapm);
 	struct soc_enum *e = (struct soc_enum *)kcontrol->private_value;
@@ -7772,7 +7772,7 @@ static int tavil_dsd_mixer_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_dapm_context *dapm =
-				snd_soc_dapm_kcontrol_dapm(kcontrol);
+				snd_soc_dapm_kcontrol_to_dapm(kcontrol);
 	struct snd_soc_component *component =
 				snd_soc_dapm_to_component(dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
@@ -7794,7 +7794,7 @@ static int tavil_dsd_mixer_put(struct snd_kcontrol *kcontrol,
 	struct soc_mixer_control *mc =
 		(struct soc_mixer_control *)kcontrol->private_value;
 	struct snd_soc_dapm_context *dapm =
-		snd_soc_dapm_kcontrol_dapm(kcontrol);
+		snd_soc_dapm_kcontrol_to_dapm(kcontrol);
 	struct snd_soc_component *component = snd_soc_dapm_to_component(dapm);
 	struct tavil_priv *tavil_p = snd_soc_component_get_drvdata(component);
 	unsigned int wval = ucontrol->value.integer.value[0];
@@ -9003,12 +9003,12 @@ static int tavil_set_dai_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	}
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
+	case SND_SOC_DAIFMT_CBC_CFC:
 		/* CPU is master */
 		snd_soc_component_update_bits(dai->component, i2s_reg,
 					0x2, 0x0);
 		break;
-	case SND_SOC_DAIFMT_CBM_CFM:
+	case SND_SOC_DAIFMT_CBP_CFP:
 		/* CPU is slave */
 		snd_soc_component_update_bits(dai->component, i2s_reg,
 					0x2, 0x2);
@@ -10491,7 +10491,7 @@ static int tavil_soc_codec_probe(struct snd_soc_component *component)
 	struct tavil_priv *tavil;
 	struct wcd9xxx_pdata *pdata;
 	struct snd_soc_dapm_context *dapm =
-			snd_soc_component_get_dapm(component);
+			snd_soc_component_to_dapm(component);
 	int i, ret;
 	void *ptr = NULL;
 

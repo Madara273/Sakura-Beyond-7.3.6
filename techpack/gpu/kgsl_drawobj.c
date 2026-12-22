@@ -19,6 +19,7 @@
  * goes to zero indicating no more pending events.
  */
 
+#include <linux/sakura_fence.h>
 #include <linux/slab.h>
 #include <linux/dma-fence-array.h>
 
@@ -205,7 +206,7 @@ static void syncobj_timer(struct timer_list *t)
 					&fence->flags);
 			const char *str = NULL;
 
-			if (fence->ops->signaled && fence->ops->signaled(fence))
+			if (sakura_fence_signaled(fence))
 				retired = true;
 
 			if (!retired)
@@ -308,7 +309,7 @@ static void trace_syncpoint_timeline_fence(struct kgsl_drawobj_sync *syncobj,
 		char fence_name[KGSL_FENCE_NAME_LEN];
 
 		snprintf(fence_name, sizeof(fence_name), "%s:%llu",
-			fences[i]->ops->get_timeline_name(fences[i]),
+			sakura_fence_timeline_name(fences[i]),
 			fences[i]->seqno);
 		if (expire) {
 			trace_syncpoint_fence_expire(syncobj, fence_name);

@@ -842,7 +842,7 @@ static void __exit ionc_exit(void)
 }
 module_exit(ionc_exit);
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_SOFTDEP("pre: qcom_dma_heaps mem_buf_dev");
 MODULE_DESCRIPTION("5.4 msm ION ABI (/dev/ion, ion_alloc) on DMA-BUF heaps");
 MODULE_LICENSE("GPL");

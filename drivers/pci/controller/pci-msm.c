@@ -6750,7 +6750,7 @@ static int msm_pcie_enable_link(struct msm_pcie_dev_t *dev)
 	unsigned long cfg0_ecam_base, cfg0_ecam_limit;
 	unsigned long cfg1_ecam_base, cfg1_ecam_limit;
 	int num_buses = 0x100;
-	struct resource res;
+	u32 bus_range[2];
 
 	if (!dev->parf_ver)
 		dev->parf_ver = readl_relaxed(dev->parf + PCIE20_PARF_VERSION);
@@ -6909,8 +6909,8 @@ static int msm_pcie_enable_link(struct msm_pcie_dev_t *dev)
 	cfg0_ecam_base = dbi->start + SZ_1M;
 	cfg0_ecam_limit = cfg0_ecam_base + SZ_1M - 1;
 
-	if (!of_pci_parse_bus_range(dev->pdev->dev.of_node, &res))
-		num_buses = res.end - res.start + 1;
+	if (!of_property_read_u32_array(dev->pdev->dev.of_node, "bus-range", bus_range, 2))
+		num_buses = bus_range[1] - bus_range[0] + 1;
 
 	PCIE_DBG(dev, "RC%d: configure ECAM for bus range:%d\n",
 			dev->rc_idx, num_buses);
@@ -7282,7 +7282,7 @@ static int msm_pcie_config_device_info(struct pci_dev *pcidev, void *pdev)
 
 	if (pcie_dev->aer_enable) {
 		if (pci_pcie_type(pcidev) == PCI_EXP_TYPE_ROOT_PORT)
-			pcie_dev->aer_stats = pcidev->aer_stats;
+			pcie_dev->aer_stats = NULL;
 
 		if (msm_pcie_enable_pcie_error_reporting(pcidev))
 			PCIE_ERR(pcie_dev,
@@ -7851,7 +7851,7 @@ static void msm_pci_dev_aer_stats_incr(struct pci_dev *pdev,
 	unsigned long status = info->status & ~info->mask;
 	int i, max = -1;
 	u64 *counter = NULL;
-	struct aer_stats *aer_stats = pdev->aer_stats;
+	struct aer_stats *aer_stats = NULL; /* private to the AER core */
 
 	if (!aer_stats)
 		return;
@@ -7881,7 +7881,7 @@ static void msm_pci_dev_aer_stats_incr(struct pci_dev *pdev,
 static void msm_pci_rootport_aer_stats_incr(struct pci_dev *pdev,
 					    struct aer_err_source *e_src)
 {
-	struct aer_stats *aer_stats = pdev->aer_stats;
+	struct aer_stats *aer_stats = NULL; /* private to the AER core */
 
 	if (!aer_stats)
 		return;
@@ -11174,8 +11174,17 @@ static void msm_pcie_syscore_resume(void)
 }
 
 /* .suspend not needed - overrides are re-applied unconditionally on resume */
-static struct syscore_ops msm_pcie_syscore_ops = {
-	.resume = msm_pcie_syscore_resume,
+static void msm_pcie_syscore_ops_resume(void *data)
+{
+	msm_pcie_syscore_resume();
+}
+
+static const struct syscore_ops msm_pcie_syscore_ops_table = {
+	.resume = msm_pcie_syscore_ops_resume,
+};
+
+static struct syscore msm_pcie_syscore_ops = {
+	.ops = &msm_pcie_syscore_ops_table,
 };
 
 /*
@@ -11225,7 +11234,7 @@ static void __init msm_pcie_sm_override_init(void)
 
 	msm_pcie_write_sm_overrides();
 
-	register_syscore_ops(&msm_pcie_syscore_ops);
+	register_syscore(&msm_pcie_syscore_ops);
 	pcie_sm_syscore_registered = true;
 }
 
@@ -11237,7 +11246,7 @@ static void __init msm_pcie_sm_override_init(void)
 static void msm_pcie_sm_override_exit(void)
 {
 	if (pcie_sm_syscore_registered) {
-		unregister_syscore_ops(&msm_pcie_syscore_ops);
+		unregister_syscore(&msm_pcie_syscore_ops);
 		pcie_sm_syscore_registered = false;
 	}
 

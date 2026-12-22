@@ -188,10 +188,7 @@ static void sakura_insert_requests(struct blk_mq_hw_ctx *hctx,
 				q->last_merge = rq;
 		}
 		rq->fifo_time = get_jiffies_64() + msecs_to_jiffies(lane->expire_ms);
-		if (flags & BLK_MQ_INSERT_ORDERED)
-			blk_mq_insert_ordered(rq, &lane->fifo);
-		else
-			list_add_tail(&rq->queuelist, &lane->fifo);
+		list_add_tail(&rq->queuelist, &lane->fifo);
 		WRITE_ONCE(sd->queued, sd->queued + 1);
 	}
 	spin_unlock_irqrestore(&sd->lock, irq_flags);
@@ -333,26 +330,16 @@ static bool sakura_has_work(struct blk_mq_hw_ctx *hctx)
 	return READ_ONCE(sd->queued) != 0;
 }
 
-static int sakura_init_hctx(struct blk_mq_hw_ctx *hctx, unsigned int index)
+static int sakura_init_sched(struct request_queue *q, struct elevator_queue *eq)
 {
-	sakura_depth_updated(hctx);
-	return 0;
-}
-
-static int sakura_init_sched(struct request_queue *q, struct elevator_type *type)
-{
-	struct elevator_queue *eq;
 	struct sakura_data *sd;
 	unsigned int i;
 
 	if (blk_queue_is_zoned(q))
 		return -EOPNOTSUPP;
-	eq = elevator_alloc(q, type);
-	if (!eq)
-		return -ENOMEM;
 	sd = kzalloc_node(sizeof(*sd), GFP_KERNEL, q->node);
 	if (!sd)
-		goto put_eq;
+		return -ENOMEM;
 	sd->samples = alloc_percpu_gfp(struct sakura_samples, GFP_KERNEL | __GFP_ZERO);
 	if (!sd->samples)
 		goto free_data;
@@ -372,12 +359,11 @@ static int sakura_init_sched(struct request_queue *q, struct elevator_type *type
 	}
 	eq->elevator_data = sd;
 	q->elevator = eq;
+	sakura_depth_updated(q);
 	return 0;
 
 free_data:
 	kfree(sd);
-put_eq:
-	kobject_put(&eq->kobj);
 	return -ENOMEM;
 }
 
@@ -410,7 +396,6 @@ static struct elevator_type sakura_elevator = {
 		.requeue_request = sakura_requeue_request,
 		.limit_depth = sakura_limit_depth,
 		.depth_updated = sakura_depth_updated,
-		.init_hctx = sakura_init_hctx,
 		.init_sched = sakura_init_sched,
 		.exit_sched = sakura_exit_sched,
 		.former_request = elv_rb_former_request,
