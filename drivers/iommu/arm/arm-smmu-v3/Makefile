@@ -24,8 +24,10 @@ arm_smmu_v3_kvm_pv-y += pkvm/pv/kvm_nvhe.o
 $(obj)/pkvm/pv/kvm_nvhe.o: FORCE
 	$(Q)$(MAKE) $(build)=$(obj)/pkvm/pv $(obj)/pkvm/pv/kvm_nvhe.o
 clean-files += pkvm/pv/hyp.lds pkvm/pv/hyp-reloc.S
+endif
 
 obj-$(CONFIG_ARM_SMMU_V3_KUNIT_TEST) += arm-smmu-v3-test.o
+
 # Qualcomm platform providers
 obj-y := $(filter-out arm_smmu_v3.o,$(obj-y))
 obj-m := $(filter-out arm_smmu_v3.o,$(obj-m))

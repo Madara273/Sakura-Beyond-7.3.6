@@ -192,7 +192,9 @@ $(obj)/kheaders-objlist: FORCE
 
 # non-generated headers in srctree
 filechk_kheaders_srclist = \
+	for d in include "arch/$(SRCARCH)/include"; do \
 		find "$(srctree)/$${d}" -path "$(srctree)/$${d}/generated" -prune -o -name "*.h" -print; \
+	done
 
 $(obj)/kheaders-srclist: FORCE
 	$(call filechk,kheaders_srclist)
@@ -205,7 +207,6 @@ $(obj)/kheaders.md5: $(obj)/kheaders-srclist FORCE
 	$(call filechk,kheaders_md5sum)
 
 clean-files := kheaders.md5 kheaders-srclist kheaders-objlist
-clean-files := kheaders_data.tar.xz kheaders.md5
 
 # Qualcomm platform providers
 obj-y := $(filter-out torture.o,$(obj-y))
