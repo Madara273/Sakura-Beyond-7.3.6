@@ -1198,6 +1198,11 @@ endif
 # Ensure compilers do not transform certain loops into calls to wcslen()
 KBUILD_CFLAGS += -fno-builtin-wcslen
 
+ifdef CONFIG_CC_IS_GCC
+# GCC 17 turns simple sprintf() calls into libgcc helpers such as __gcc_ltoa(),
+# which the kernel does not provide.
+KBUILD_CFLAGS += -fno-builtin-sprintf
+endif
 CFLAGS_GCOV	:= -fprofile-arcs -ftest-coverage
 ifdef CONFIG_CC_IS_GCC
 CFLAGS_GCOV	+= -fno-tree-loop-im

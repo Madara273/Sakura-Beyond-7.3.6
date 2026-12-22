@@ -131,6 +131,14 @@ read -t 5 -rp "KBUILD_HOST: " KBUILD_HOST
 KBUILD_HOST="${KBUILD_HOST:-Kali_GNU/Linux-2026.2}"	# If user doesn't enter a value, use "Kali_GNU/Linux-2026.2"
 echo "$KBUILD_HOST"	# Output the value of KBUILD_HOST
 
+# ---- Prompt for Compiler ----
+echo -e "${YELLOW}Choose a compiler:${NC}"
+echo -e "${PURPLE}1. EVA GCC (no LTO, AutoFDO or CFI)${NC}"
+echo -e "${GREEN}2. NEUTRON CLANG${NC}"
+read -t 5 -rp "Compiler [2]: " COMPILER_CHOICE
+[ "$COMPILER_CHOICE" = "1" ] || COMPILER_CHOICE=2
+echo "$COMPILER_CHOICE"
+
 # ---- Set environment variables and Target Variables ----
 THREAD="${1:-$(nproc --all)}"
 TARGET_ARCH="arm64"
@@ -143,10 +151,20 @@ TARGET_PRODUCT="$TARGET_DEVICE"
 TARGET_OUT="$(pwd)/../SAKURA_OUT"
 TARGET_DTC_FLAGS="-q"
 
-TARGET_CC="clang"
-TARGET_HOSTLD="ld.lld"
-TARGET_CROSS_COMPILE="aarch64-linux-gnu-"
-CC_ADDITIONAL_FLAGS="LLVM_IAS=1 LLVM=1 -Wno-error=unused-function"
+if [ "$COMPILER_CHOICE" = "1" ]; then
+	CURRENT_COMPILER="Eva GCC"
+	TARGET_CC="aarch64-elf-gcc"
+	TARGET_HOSTLD="ld"
+	TARGET_CROSS_COMPILE="aarch64-elf-"
+	TARGET_CROSS_COMPILE_COMPAT="arm-eabi-"
+	CC_ADDITIONAL_FLAGS=""
+else
+	CURRENT_COMPILER="Neutron Clang"
+	TARGET_CC="clang"
+	TARGET_HOSTLD="ld.lld"
+	TARGET_CROSS_COMPILE="aarch64-linux-gnu-"
+	CC_ADDITIONAL_FLAGS="LLVM_IAS=1 LLVM=1 -Wno-error=unused-function"
+fi
 
 TARGET_COMPILER_STRING="$COMPILER_STRING"
 TARGET_LD_VERSION="$LD_VERSION"
@@ -227,7 +245,7 @@ choose_action(){
 	while true; do
 		echo -e "Choose an action:"
 		echo -e "${GREEN}1.👉 Install necessary packages${NC}"
-		echo -e "${GREEN}2.👉 Build with Make and Neutron Clang (default)${NC}"
+		echo -e "${GREEN}2.👉 Build with Make and $CURRENT_COMPILER (default)${NC}"
 		echo -e "${GREEN}3.👉 Exit program${NC}"
 		echo -e "${GREEN}4.👉 Clean_Sakura-out${NC}"
 		echo -e "${GREEN}5.👉 Build with Bazel/Kleaf${NC}"
@@ -284,7 +302,7 @@ install_packages(){
 check_tools(){
 	echo -e "${YELLOW}Checking for necessary tools...${NC}"
 
-	command -v clang >/dev/null 2>&1 || { echo -e "${RED}clang is not installed.${NC}"; exit 1; }
+	command -v "$TARGET_CC" >/dev/null 2>&1 || { echo -e "${RED}$TARGET_CC is not installed.${NC}"; exit 1; }
 	# Kbuild compiles scripts/dtc/dtc for the device trees.
 	for tool in make python3 zip unzip; do
 		command -v "$tool" >/dev/null 2>&1 || { echo -e "${RED}$tool is not installed.${NC}"; exit 1; }
@@ -299,14 +317,23 @@ make_defconfig(){
 	echo -e "${YELLOW} Generating kernel configuration...${NC}"
 	local defconfig_file="$DEFCONFIG_PATH/$DEFCONFIG_NAME"
 	local defconfig_snapshot="$TARGET_OUT/.config.defconfig"
+	local compiler_snapshot="$TARGET_OUT/.config.compiler"
 	local config_target="$DEFCONFIG_NAME"
-	# olddefconfig preserves existing values, including stale defconfig defaults.
-	if [ -f "$TARGET_OUT/.config" ] && cmp -s "$defconfig_file" "$defconfig_snapshot"; then
+	# olddefconfig preserves existing values, including stale defconfig defaults,
+	# and cannot bring back options that the other compiler does not support.
+	if [ -f "$TARGET_OUT/.config" ] && cmp -s "$defconfig_file" "$defconfig_snapshot" &&
+		[ "$(cat "$compiler_snapshot" 2>/dev/null)" = "$CURRENT_COMPILER" ]; then
 		config_target=olddefconfig
 	fi
 	make $FINAL_KERNEL_BUILD_PARA "$config_target" || { echo -e "${RED}Failed to prepare kernel configuration.${NC}"; exit 1; }
 	if [ "$config_target" = "$DEFCONFIG_NAME" ]; then
 		cp "$defconfig_file" "$defconfig_snapshot" || exit 1
+		printf '%s\n' "$CURRENT_COMPILER" > "$compiler_snapshot" || exit 1
+	fi
+	if [ "$COMPILER_CHOICE" = "1" ]; then
+		# GCC reports warnings that Clang does not, do not stop on them.
+		"$KERNEL_DIR/scripts/config" --file "$TARGET_OUT/.config" -d WERROR &&
+		make $FINAL_KERNEL_BUILD_PARA olddefconfig || { echo -e "${RED}Failed to prepare kernel configuration.${NC}"; exit 1; }
 	fi
 	echo -e "${GREEN}Kernel configuration is ready.${NC}"
 	echo -e "${YELLOW}------------------------------${NC}"
@@ -567,14 +594,73 @@ setup_neutron_clang() {
 	rm -rf "$stage"
 }
 
+# Usage: setup_eva_gcc <toolchain dir> <folder> <arm|arm64> <target> <sha256>
+setup_eva_gcc() {
+	local toolchain_dir="$1" folder="$2" arch="$3" target="$4" checksum="$5"
+	local release="20122026"
+	local asset="eva-gcc-$arch-$release.xz"
+	local stage
+
+	[ -x "$toolchain_dir/$folder/bin/$target-gcc" ] &&
+	[ -f "$toolchain_dir/$folder/.release" ] &&
+	[ "$(cat "$toolchain_dir/$folder/.release")" = "$release" ] && return 0
+
+	echo -e "${GREEN}Downloading Eva GCC $release for $arch...${NC}"
+	stage=$(mktemp -d "$toolchain_dir/.eva-gcc.XXXXXX") || return 1
+	curl -fL --retry 3 \
+		"https://github.com/mvaisakh/gcc-build/releases/download/$release/$asset" \
+		-o "$stage/$asset" || {
+		echo -e "${RED}Error downloading Eva GCC!${NC}"
+		rm -rf "$stage"
+		return 1
+	}
+
+	printf '%s  %s\n' "$checksum" "$stage/$asset" | sha256sum --check --status || {
+		echo -e "${RED}Eva GCC archive checksum mismatch!${NC}"
+		rm -rf "$stage"
+		return 1
+	}
+
+	mkdir -p "$stage/install" || { rm -rf "$stage"; return 1; }
+	tar -xf "$stage/$asset" -C "$stage/install" --strip-components=1 &&
+	[ "$("$stage/install/bin/$target-gcc" -dumpmachine)" = "$target" ] || {
+		echo -e "${RED}Error extracting or validating Eva GCC!${NC}"
+		rm -rf "$stage"
+		return 1
+	}
+	printf '%s\n' "$release" > "$stage/install/.release" || { rm -rf "$stage"; return 1; }
+
+	# Preserve the existing compiler until the replacement is ready.
+	[ ! -e "$toolchain_dir/$folder" ] || {
+		mv "$toolchain_dir/$folder" "$stage/previous" || { rm -rf "$stage"; return 1; }
+	}
+	mv "$stage/install" "$toolchain_dir/$folder" || {
+		[ ! -e "$stage/previous" ] || mv "$stage/previous" "$toolchain_dir/$folder" || {
+			echo -e "${RED}Previous Eva GCC preserved at $stage/previous${NC}"
+			return 1
+		}
+		rm -rf "$stage"
+		return 1
+	}
+	rm -rf "$stage"
+}
+
 setup_toolchains() {
 	local TOOLCHAIN_DIR="$(pwd)/../Madara-Built"
 	echo -e "${YELLOW}Setting up toolchains in $TOOLCHAIN_DIR...${NC}"
 	mkdir -p "$TOOLCHAIN_DIR" || return 1
 
-	setup_neutron_clang "$TOOLCHAIN_DIR" || return 1
+	if [ "$COMPILER_CHOICE" = "1" ]; then
+		setup_eva_gcc "$TOOLCHAIN_DIR" EVA arm64 aarch64-elf \
+			94f3e548ec00ea90dd378787bcc507c93ff45753a4a0b6d398d8385d51e67ad6 || return 1
+		# The 32-bit vDSO needs its own compiler.
+		setup_eva_gcc "$TOOLCHAIN_DIR" EVA32 arm arm-eabi \
+			c512520b06c49777f6e7c805ee22017a2a306e464fa7a04481a9f444374bd3ac || return 1
+	else
+		setup_neutron_clang "$TOOLCHAIN_DIR" || return 1
+	fi
 
-	echo -e "${GREEN}Neutron Clang is ready.${NC}"
+	echo -e "${GREEN}$CURRENT_COMPILER is ready.${NC}"
 }
 
 # ---- Kernel compilation function ----
@@ -590,14 +676,18 @@ compile_kernel() {
 	fi
 	export CLANG_AUTOFDO_PROFILE="$profile"
 
-	export PATH="$KERNEL_DIR/../Madara-Built/NEUTRON/bin:$PATH"
+	if [ "$COMPILER_CHOICE" = "1" ]; then
+		export PATH="$KERNEL_DIR/../Madara-Built/EVA/bin:$KERNEL_DIR/../Madara-Built/EVA32/bin:$PATH"
+	else
+		export PATH="$KERNEL_DIR/../Madara-Built/NEUTRON/bin:$PATH"
+	fi
 	export CLANG_TRIPLE="$TARGET_CROSS_COMPILE"
 	export CROSS_COMPILE="$TARGET_CROSS_COMPILE"
 	export CROSS_COMPILE_ARM32="$TARGET_CROSS_COMPILE_COMPAT"
 
 	CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "unknown")
 
-	curl -s -X POST "http://127.0.0.1:8080/webhook/start?compiler=Neutron%20Clang&branch=$(echo "$CURRENT_BRANCH" | sed 's/ /%20/g')" > /dev/null
+	curl -s -X POST "http://127.0.0.1:8080/webhook/start?compiler=${CURRENT_COMPILER// /%20}&branch=$(echo "$CURRENT_BRANCH" | sed 's/ /%20/g')" > /dev/null
 
 	trap 'echo -e "${RED}Build interrupted! Sending cancelled status...${NC}"; curl -s --connect-timeout 3 --max-time 25 -X POST "http://127.0.0.1:8080/webhook/failed?reason=cancelled" > /dev/null; exit 130' INT TERM
 
