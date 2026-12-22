@@ -8,6 +8,24 @@
 #include <dsp/apr_audio-v2.h>
 #include <dsp/rtac.h>
 
+struct afe_ear_protection_peak {
+	u32 val_l;
+	u32 val_r;
+	u32 sample_rate;
+	u32 channels;
+};
+
+struct afe_smartpa_pm_result {
+	u32 left;
+	u32 right;
+};
+
+int afe_ear_protection_get_peak_val(int port_id,
+				   struct afe_ear_protection_peak *peak);
+int afe_ear_protection_ctrl_set(int port_id, unsigned int value);
+int afe_smartpa_pm_set_state(u32 value);
+int afe_smartpa_pm_get_result(struct afe_smartpa_pm_result *result);
+
 #define IN			0x000
 #define OUT			0x001
 #define MSM_AFE_MONO        0

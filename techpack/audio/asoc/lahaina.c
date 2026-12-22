@@ -29,6 +29,7 @@
 #include <dsp/audio_notifier.h>
 #include <soc/swr-common.h>
 #include <dsp/q6afe-v2.h>
+#include <dsp/q6audio-v2.h>
 #include <dsp/q6core.h>
 #include <soc/soundwire.h>
 #include "device_event.h"
@@ -79,7 +80,11 @@
 #define CODEC_EXT_CLK_RATE          9600000
 #define ADSP_STATE_READY_TIMEOUT_MS 3000
 #define DEV_NAME_STR_LEN            32
+#ifndef OPLUS_ARCH_EXTENDS
 #define WCD_MBHC_HS_V_MAX           1600
+#else /* OPLUS_ARCH_EXTENDS */
+#define WCD_MBHC_HS_V_MAX           1700
+#endif /* OPLUS_ARCH_EXTENDS */
 
 #define TDM_CHANNEL_MAX		8
 
@@ -934,6 +939,89 @@ static int dmic_0_1_gpio_cnt;
 static int dmic_2_3_gpio_cnt;
 static int dmic_4_5_gpio_cnt;
 
+#ifdef OPLUS_FEATURE_EAR_PROTECTION
+static unsigned int ep_port_id = AFE_PORT_ID_SLIMBUS_MULTI_CHAN_7_RX;
+static char const* ep_ctrl_text[] = {"OFF", "ON"};
+static const struct soc_enum ep_ctrl_enum =
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(ep_ctrl_text), ep_ctrl_text);
+
+static int peak_value_get(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_value *ucontrol)
+{
+	int ret = 0;
+	struct afe_ear_protection_peak data;
+
+	ret = afe_ear_protection_get_peak_val(READ_ONCE(ep_port_id), &data);
+
+	if (ret) {
+		pr_err("%s(), peak val get failed, ret = %d", __func__, ret);
+		return ret;
+	}
+
+	ucontrol->value.integer.value[0] = data.val_l;
+	ucontrol->value.integer.value[1] = data.val_r;
+	ucontrol->value.integer.value[2] = data.sample_rate;
+	ucontrol->value.integer.value[3] = data.channels;
+
+	return ret;
+};
+
+static int ep_ctrl_put(struct snd_kcontrol *kcontrol,
+		       struct snd_ctl_elem_value *ucontrol)
+{
+	unsigned int value = ucontrol->value.enumerated.item[0];
+
+	if (value >= ARRAY_SIZE(ep_ctrl_text))
+		return -EINVAL;
+
+	return afe_ear_protection_ctrl_set(READ_ONCE(ep_port_id), value);
+}
+
+static int peak_value_info(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_info *uinfo)
+{
+	uinfo->type = SNDRV_CTL_ELEM_TYPE_INTEGER;
+	uinfo->count = 4;
+	uinfo->value.integer.min = 0;
+	uinfo->value.integer.max = 0x7fffffff; /* 32 bit value,  */
+
+	return 0;
+}
+
+static int ep_port_get(struct snd_kcontrol *kcontrol,
+		       struct snd_ctl_elem_value *ucontrol)
+{
+	ucontrol->value.integer.value[0] = READ_ONCE(ep_port_id);
+	return 0;
+}
+
+static int ep_port_put(struct snd_kcontrol *kcontrol,
+		       struct snd_ctl_elem_value *ucontrol)
+{
+	long port = ucontrol->value.integer.value[0];
+
+	if (port < 0 || port > U16_MAX || q6audio_validate_port(port) < 0)
+		return -EINVAL;
+	if (port == READ_ONCE(ep_port_id))
+		return 0;
+
+	WRITE_ONCE(ep_port_id, port);
+	return 1;
+}
+
+static const struct snd_kcontrol_new ear_protection_controls[] = {
+	SOC_ENUM_EXT("EP_CTRL", ep_ctrl_enum, NULL, ep_ctrl_put),
+	SOC_SINGLE_EXT("EP_PORT", 0, 0, U16_MAX, 0, ep_port_get, ep_port_put),
+	{
+		.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
+		.name = "PEAK_VALUE",
+		.access = SNDRV_CTL_ELEM_ACCESS_READ,
+		.info = peak_value_info,
+		.get = peak_value_get
+	},
+};
+#endif /* OPLUS_FEATURE_EAR_PROTECTION */
+
 static void *def_wcd_mbhc_cal(void);
 
 static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime*);
@@ -947,7 +1035,11 @@ static int msm_int_wsa883x_init(struct snd_soc_pcm_runtime*);
 static struct wcd_mbhc_config wcd_mbhc_cfg = {
 	.read_fw_bin = false,
 	.calibration = NULL,
+	#ifndef OPLUS_ARCH_EXTENDS
 	.detect_extn_cable = true,
+	#else /* OPLUS_ARCH_EXTENDS */
+	.detect_extn_cable = false,
+	#endif /* OPLUS_ARCH_EXTENDS */
 	.mono_stero_detection = false,
 	.swap_gnd_mic = NULL,
 	.hs_ext_micbias = true,
@@ -964,11 +1056,19 @@ static struct wcd_mbhc_config wcd_mbhc_cfg = {
 	.mbhc_micbias = MIC_BIAS_2,
 	.anc_micbias = MIC_BIAS_2,
 	.enable_anc_mic_detect = false,
+	#ifndef OPLUS_ARCH_EXTENDS
 	.moisture_duty_cycle_en = true,
+	#else /*OPLUS_ARCH_EXTENDS*/
+	.moisture_duty_cycle_en = false,
+	#endif /*OPLUS_ARCH_EXTENDS*/
 };
 
 /* set audio task affinity to core 1 & 2 */
+#ifndef OPLUS_ARCH_EXTENDS
 static const unsigned int audio_core_list[] = {1, 2};
+#else
+static const unsigned int audio_core_list[] = {0, 1, 2, 3};
+#endif /* OPLUS_ARCH_EXTENDS */
 //static cpumask_t audio_cpu_map = CPU_MASK_NONE;
 //static struct dev_pm_qos_request *msm_audio_req;
 
@@ -4811,7 +4911,11 @@ static bool msm_usbc_swap_gnd_mic(struct snd_soc_component *component, bool acti
 	if (!pdata->fsa_handle)
 		return false;
 
+	#ifndef OPLUS_ARCH_EXTENDS
 	return fsa4480_switch_event(pdata->fsa_handle, FSA_MIC_GND_SWAP);
+	#else
+	return (0 == fsa4480_switch_event(pdata->fsa_handle, FSA_MIC_GND_SWAP));
+	#endif /* OPLUS_ARCH_EXTENDS */
 }
 
 static bool msm_swap_gnd_mic(struct snd_soc_component *component, bool active)
@@ -5862,6 +5966,7 @@ static void *def_wcd_mbhc_cal(void)
 	btn_high = ((void *)&btn_cfg->_v_btn_low) +
 		(sizeof(btn_cfg->_v_btn_low[0]) * btn_cfg->num_btn);
 
+	#ifndef OPLUS_ARCH_EXTENDS
 	btn_high[0] = 75;
 	btn_high[1] = 150;
 	btn_high[2] = 237;
@@ -5870,6 +5975,16 @@ static void *def_wcd_mbhc_cal(void)
 	btn_high[5] = 500;
 	btn_high[6] = 500;
 	btn_high[7] = 500;
+	#else /* OPLUS_ARCH_EXTENDS */
+	btn_high[0] = 130;		/* Hook ,0 ~ 160 Ohm*/
+	btn_high[1] = 131;
+	btn_high[2] = 253;		/* Volume + ,160 ~ 360 Ohm*/
+	btn_high[3] = 425;		/* Volume - ,360 ~ 680 Ohm*/
+	btn_high[4] = 426;
+	btn_high[5] = 426;
+	btn_high[6] = 426;
+	btn_high[7] = 426;
+	#endif /* OPLUS_ARCH_EXTENDS */
 
 	return wcd_mbhc_cal;
 }
@@ -6455,6 +6570,7 @@ static struct snd_soc_dai_link msm_common_misc_fe_dai_links[] = {
 		.ignore_pmdown_time = 1,
 		SND_SOC_DAILINK_REG(display_port_hostless),
 	},
+
 };
 
 static struct snd_soc_dai_link msm_common_be_dai_links[] = {
@@ -7896,6 +8012,15 @@ static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime *rtd)
 		return ret;
 	}
 
+#ifdef OPLUS_FEATURE_EAR_PROTECTION
+	ret = snd_soc_add_component_controls(component, ear_protection_controls,
+									ARRAY_SIZE(ear_protection_controls));
+	if (ret < 0) {
+		pr_err("%s: add ear_protection_controls failed: %d\n", __func__, ret);
+		return ret;
+	}
+#endif /* OPLUS_FEATURE_EAR_PROTECTION */
+
 	snd_soc_dapm_new_controls(dapm, msm_int_dapm_widgets,
 				ARRAY_SIZE(msm_int_dapm_widgets));
 
@@ -8399,6 +8524,7 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 		ret = -EPROBE_DEFER;
 		goto err;
 	}
+
 
 
 	ret = devm_snd_soc_register_card(&pdev->dev, card);

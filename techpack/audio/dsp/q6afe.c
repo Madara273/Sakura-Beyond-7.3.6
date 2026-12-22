@@ -4,6 +4,7 @@
  */
 #define __NO_FORTIFY
 #include <linux/slab.h>
+#include <linux/spinlock.h>
 #include <linux/debugfs.h>
 #include <linux/kernel.h>
 #include <linux/kthread.h>
@@ -25,6 +26,42 @@
 #include "adsp_err.h"
 #include "q6afecal-hwdep.h"
 
+#ifdef CONFIG_OPLUS_FEATURE_MM_FEEDBACK
+#include <soc/oplus/system/oplus_mm_kevent_fb.h>
+#define AFE_MODULE_FEEDBACK_ABNORMAL_INFO		(0x1000BA00)
+#define AFE_PARAM_ID_UNDERRUN_AND_SIGNAL_MISS		(0x1000BA10)
+#define OPLUS_AUDIO_EVENTID_QCOM_AFE_UNDERRUN_ERR		(10043)
+#define UNDERRUN_MIN_TIMES_REPORT		(2)
+
+typedef struct afe_abn_info {
+    uint32_t underrun;
+    uint32_t signal_miss;
+} afe_abn_info_t;
+#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+#define TOPOLOGY_TFADSP_ID_TX		(0x1000B909)
+#define AFE_MODULE_ID_TFADSP_RX		(0x1000B911)
+#define AFE_MODULE_ID_TFADSP_TX		(0x1000B912)
+#define AFE_PARAM_ID_TFADSP_TX_SET_ENABLE		(0x1000B920)
+#define AFE_PARAM_ID_TFADSP_RX_CFG 				(0x1000B921)
+#define AFE_PARAM_ID_TFADSP_RX_GET_RESULT		(0x1000B922)
+#define AFE_PARAM_ID_TFADSP_RX_SET_BYPASS		(0x1000B923)
+#define AFE_PARAM_ID_TFADSP_RX_SET_HAPTIC_GAIN	(0x1000B98F)
+
+#define AFE_PORT_ID_TFADSP_RX     AFE_PORT_ID_TERTIARY_MI2S_RX
+#define AFE_PORT_ID_TFADSP_TX     AFE_PORT_ID_TERTIARY_MI2S_TX
+#define AFE_PORT_RX	0
+#define AFE_PORT_TX	1
+#endif /*OPLUS_FEATURE_TFA98XX_VI_FEEDBACK*/
+
+#ifdef OPLUS_FEATURE_SMARTPA_PM
+#define MODULE_ID_SMARTPA_PM                            0x10012D19
+
+#define AFE_PARAM_ID_SMARTPA_PM_ENABLE                  0x10012D1A
+#define AFE_PARAM_ID_SMARTPA_PM_SET_PARAM               0x10012D1B
+#define AFE_PARAM_ID_SMARTPA_PM_RESULT                  0x10012D1C
+#endif /* OPLUS_FEATURE_SMARTPA_PM */
+
 #define WAKELOCK_TIMEOUT	5000
 #define AFE_CLK_TOKEN	1024
 #define AFE_NOWAIT_TOKEN	2048
@@ -32,6 +69,12 @@
 #define SP_V4_NUM_MAX_SPKRS SP_V2_NUM_MAX_SPKRS
 #define MAX_LSM_SESSIONS 8
 
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+static DEFINE_MUTEX(afe_tfa_cal_lock);
+static int smartpa_id;
+static uint32_t afe_port_id_tfa_rx = AFE_PORT_ID_TFADSP_RX;
+static uint32_t afe_port_id_tfa_tx = AFE_PORT_ID_TFADSP_TX;
+#endif /*OPLUS_FEATURE_TFA98XX_VI_FEEDBACK*/
 struct afe_avcs_payload_port_mapping {
 	u16 port_id;
 	struct avcs_load_unload_modules_payload *payload;
@@ -267,6 +310,15 @@ struct afe_ctl {
 	uint32_t cps_ch_mask;
 	struct afe_cps_hw_intf_cfg *cps_config;
 	int lsm_afe_ports[MAX_LSM_SESSIONS];
+
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+	struct rtac_cal_block_data tfa_cal;
+#endif /* OPLUS_FEATURE_TFA98XX_VI_FEEDBACK */
+
+#ifdef CONFIG_OPLUS_FEATURE_MM_FEEDBACK
+	uint8_t *afe_abn_info;
+#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
+
 };
 
 struct afe_clkinfo_per_port {
@@ -949,6 +1001,12 @@ static int32_t sp_make_afe_callback(uint32_t opcode, uint32_t *payload,
 		  sizeof(struct afe_sp_v4_param_tmax_xmax_logging) +
 		  (num_ch * sizeof(struct afe_sp_v4_channel_tmax_xmax_params));
 		break;
+#ifdef CONFIG_OPLUS_FEATURE_MM_FEEDBACK
+	case AFE_PARAM_ID_UNDERRUN_AND_SIGNAL_MISS:
+		expected_size += param_hdr.param_size;
+		data_dest = (u32*) (this_afe.afe_abn_info);
+		break;
+#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
 	default:
 		pr_err("%s: Unrecognized param ID %d\n", __func__,
 		       param_hdr.param_id);
@@ -1061,6 +1119,94 @@ static bool afe_token_is_valid(uint32_t token)
 	return true;
 }
 
+#if defined(OPLUS_FEATURE_EAR_PROTECTION) || defined(OPLUS_FEATURE_SMARTPA_PM) || \
+	defined(OPLUS_FEATURE_TFA98XX_VI_FEEDBACK)
+#define AFE_OPLUS_GET_TOKEN	BIT(31)
+
+static DEFINE_MUTEX(afe_oplus_get_lock);
+static DEFINE_SPINLOCK(afe_oplus_reply_lock);
+static u32 afe_oplus_request_id;
+static struct {
+	u32 token;
+	u32 index;
+	u32 module_id;
+	u32 param_id;
+	void *values;
+	size_t size;
+	int result;
+} afe_oplus_reply;
+
+static int afe_oplus_get_callback(const struct apr_client_data *data)
+{
+	const u32 *payload = data->payload;
+	struct param_hdr_v3 header;
+	size_t header_size;
+	unsigned long flags;
+	int ret = -EPROTO;
+
+	spin_lock_irqsave(&afe_oplus_reply_lock, flags);
+	if (data->token != afe_oplus_reply.token ||
+	    afe_oplus_reply.result != -EINPROGRESS)
+		goto unlock;
+
+	if (!payload)
+		goto complete;
+
+	switch (data->opcode) {
+	case APR_BASIC_RSP_RESULT:
+		if (data->payload_size >= 2 * sizeof(u32) && payload[1])
+			ret = adsp_err_get_lnx_err_code(payload[1]);
+		goto complete;
+	case AFE_PORT_CMDRSP_GET_PARAM_V2:
+	case AFE_PORT_CMDRSP_GET_PARAM_V3:
+		if (!afe_oplus_reply.values) {
+			if (data->payload_size == sizeof(u32))
+				ret = payload[0] ? adsp_err_get_lnx_err_code(payload[0]) : 0;
+			goto complete;
+		}
+		break;
+	default:
+		goto complete;
+	}
+
+	if (data->opcode == AFE_PORT_CMDRSP_GET_PARAM_V2) {
+		header_size = sizeof(u32) + sizeof(struct param_hdr_v1);
+		if (data->payload_size < header_size)
+			goto complete;
+		header.module_id = payload[1];
+		header.param_id = payload[2];
+		header.param_size = (u16)payload[3];
+	} else {
+		header_size = sizeof(u32) + sizeof(header);
+		if (data->payload_size < header_size)
+			goto complete;
+		memcpy(&header, &payload[1], sizeof(header));
+	}
+
+	if (payload[0]) {
+		ret = adsp_err_get_lnx_err_code(payload[0]);
+		goto complete;
+	}
+
+	if (header.module_id == afe_oplus_reply.module_id &&
+	    header.param_id == afe_oplus_reply.param_id &&
+	    header.param_size == afe_oplus_reply.size &&
+	    afe_oplus_reply.size <= data->payload_size - header_size) {
+		memcpy(afe_oplus_reply.values, (const u8 *)payload + header_size,
+		       afe_oplus_reply.size);
+		ret = 0;
+	}
+
+complete:
+	afe_oplus_reply.result = ret;
+	atomic_set(&this_afe.state, 0);
+	wake_up(&this_afe.wait[afe_oplus_reply.index]);
+unlock:
+	spin_unlock_irqrestore(&afe_oplus_reply_lock, flags);
+	return 0;
+}
+#endif
+
 static int32_t afe_callback(struct apr_client_data *data, void *priv)
 {
 	uint16_t i = 0;
@@ -1130,8 +1276,18 @@ static int32_t afe_callback(struct apr_client_data *data, void *priv)
 		}
 		this_afe.rx_cb = NULL;
 
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+		/* The restarted DSP no longer owns the old mapping. */
+		WRITE_ONCE(this_afe.tfa_cal.map_data.map_handle, 0);
+#endif
+
 		return 0;
 	}
+#if defined(OPLUS_FEATURE_EAR_PROTECTION) || defined(OPLUS_FEATURE_SMARTPA_PM) || \
+	defined(OPLUS_FEATURE_TFA98XX_VI_FEEDBACK)
+	if (data->token & AFE_OPLUS_GET_TOKEN)
+		return afe_oplus_get_callback(data);
+#endif
 	afe_callback_debug_print(data);
 	if (data->opcode == AFE_PORT_CMDRSP_GET_PARAM_V2 ||
 	    data->opcode == AFE_PORT_CMDRSP_GET_PARAM_V3) {
@@ -1149,6 +1305,7 @@ static int32_t afe_callback(struct apr_client_data *data, void *priv)
 		if (rtac_make_afe_callback(data->payload,
 					   data->payload_size))
 			return 0;
+
 
 		if (data->opcode == AFE_PORT_CMDRSP_GET_PARAM_V3)
 			param_id_pos = 4;
@@ -1895,7 +2052,7 @@ EXPORT_SYMBOL(afe_set_aanc_noise_level);
 /* This function shouldn't be called directly. Instead call q6afe_get_param. */
 static int q6afe_get_params_v2(u16 port_id, int index,
 			       struct mem_mapping_hdr *mem_hdr,
-			       struct param_hdr_v3 *param_hdr)
+			       struct param_hdr_v3 *param_hdr, u32 token)
 {
 	struct afe_port_cmd_get_param_v2 afe_get_param;
 	u32 param_size = param_hdr->param_size;
@@ -1907,7 +2064,7 @@ static int q6afe_get_params_v2(u16 port_id, int index,
 	afe_get_param.apr_hdr.pkt_size = sizeof(afe_get_param);
 	afe_get_param.apr_hdr.src_port = 0;
 	afe_get_param.apr_hdr.dest_port = 0;
-	afe_get_param.apr_hdr.token = index;
+	afe_get_param.apr_hdr.token = token;
 	afe_get_param.apr_hdr.opcode = AFE_PORT_CMD_GET_PARAM_V2;
 	afe_get_param.port_id = port_id;
 	afe_get_param.payload_size = sizeof(struct param_hdr_v1) + param_size;
@@ -1927,7 +2084,7 @@ static int q6afe_get_params_v2(u16 port_id, int index,
 /* This function shouldn't be called directly. Instead call q6afe_get_param. */
 static int q6afe_get_params_v3(u16 port_id, int index,
 			       struct mem_mapping_hdr *mem_hdr,
-			       struct param_hdr_v3 *param_hdr)
+			       struct param_hdr_v3 *param_hdr, u32 token)
 {
 	struct afe_port_cmd_get_param_v3 afe_get_param;
 
@@ -1938,7 +2095,7 @@ static int q6afe_get_params_v3(u16 port_id, int index,
 	afe_get_param.apr_hdr.pkt_size = sizeof(afe_get_param);
 	afe_get_param.apr_hdr.src_port = 0;
 	afe_get_param.apr_hdr.dest_port = 0;
-	afe_get_param.apr_hdr.token = index;
+	afe_get_param.apr_hdr.token = token;
 	afe_get_param.apr_hdr.opcode = AFE_PORT_CMD_GET_PARAM_V3;
 	afe_get_param.port_id = port_id;
 	if (mem_hdr != NULL)
@@ -1980,10 +2137,186 @@ static int q6afe_get_params(u16 port_id, struct mem_mapping_hdr *mem_hdr,
 	}
 
 	if (q6common_is_instance_id_supported())
-		return q6afe_get_params_v3(port_id, index, NULL, param_hdr);
+		return q6afe_get_params_v3(port_id, index, NULL, param_hdr, index);
 	else
-		return q6afe_get_params_v2(port_id, index, NULL, param_hdr);
+		return q6afe_get_params_v2(port_id, index, NULL, param_hdr, index);
 }
+
+#if defined(OPLUS_FEATURE_EAR_PROTECTION) || defined(OPLUS_FEATURE_SMARTPA_PM) || \
+	defined(OPLUS_FEATURE_TFA98XX_VI_FEEDBACK)
+static int afe_oplus_get_param(u16 port_id, struct param_hdr_v3 *header,
+			       struct mem_mapping_hdr *mem_hdr,
+			       void *values, size_t size)
+{
+	unsigned long flags;
+	int index, ret;
+	u32 token;
+
+	ret = afe_q6_interface_prepare();
+	if (ret)
+		return ret;
+
+	port_id = q6audio_get_port_id(port_id);
+	if (q6audio_validate_port(port_id) < 0)
+		return -EINVAL;
+
+	index = q6audio_get_port_index(port_id);
+	if (index < 0 || index >= AFE_MAX_PORTS)
+		return -EINVAL;
+
+	mutex_lock(&afe_oplus_get_lock);
+	spin_lock_irqsave(&afe_oplus_reply_lock, flags);
+	token = AFE_OPLUS_GET_TOKEN | (++afe_oplus_request_id & ~AFE_OPLUS_GET_TOKEN);
+	afe_oplus_reply.token = token;
+	afe_oplus_reply.index = index;
+	afe_oplus_reply.module_id = header->module_id;
+	afe_oplus_reply.param_id = header->param_id;
+	afe_oplus_reply.values = values;
+	afe_oplus_reply.size = size;
+	afe_oplus_reply.result = -EINPROGRESS;
+	spin_unlock_irqrestore(&afe_oplus_reply_lock, flags);
+
+	if (q6common_is_instance_id_supported())
+		ret = q6afe_get_params_v3(port_id, index, mem_hdr, header, token);
+	else
+		ret = q6afe_get_params_v2(port_id, index, mem_hdr, header, token);
+
+	spin_lock_irqsave(&afe_oplus_reply_lock, flags);
+	afe_oplus_reply.token = 0;
+	afe_oplus_reply.values = NULL;
+	if (!ret)
+		ret = afe_oplus_reply.result == -EINPROGRESS ?
+		      -EIO : afe_oplus_reply.result;
+	spin_unlock_irqrestore(&afe_oplus_reply_lock, flags);
+	mutex_unlock(&afe_oplus_get_lock);
+
+	return ret;
+}
+#endif
+
+#ifdef CONFIG_OPLUS_FEATURE_MM_FEEDBACK
+static int get_afe_abnormal_info(u16 port_id)
+{
+	int ret = 0;
+	int port_index = 0;
+	struct param_hdr_v3 param_hdr = {0};
+	afe_abn_info_t *p_abn_info = NULL;
+	int len = 4 + sizeof(struct param_hdr_v3);//status + param_hdr_v3;
+	int cmd_size = len + sizeof(afe_abn_info_t);
+	uint8_t *buffer = NULL;
+/*
+	if(!q6core_is_adsp_ready()) {
+		pr_err("%s: ADSP Audio NOT Ready\n", __func__);
+		ret = -EINVAL;
+		goto done;
+	}
+*/
+
+	port_index = afe_get_port_index(port_id);
+	if ((port_index < 0) || (port_index >= AFE_MAX_PORTS)) {
+		pr_err("%s: port %d\n", __func__, port_index);
+		ret = -EINVAL;
+		goto done;
+	}
+
+	buffer = kzalloc(cmd_size, GFP_KERNEL);
+	if (NULL == buffer) {
+		pr_err("%s(), kzalloc failed", __func__);
+		ret = -ENOMEM;
+		goto done;
+	}
+
+	param_hdr.module_id = AFE_MODULE_FEEDBACK_ABNORMAL_INFO;
+	param_hdr.instance_id = INSTANCE_ID_0;
+	param_hdr.param_id = AFE_PARAM_ID_UNDERRUN_AND_SIGNAL_MISS;
+	param_hdr.param_size = cmd_size;
+
+	this_afe.afe_abn_info = (uint8_t *)buffer;
+
+	ret = q6afe_get_params(port_id, NULL, &param_hdr);
+	if (ret) {
+		pr_err("%s: Failed to get abn info data\n", __func__);
+		goto done;
+	} else {
+		p_abn_info = (afe_abn_info_t *) (buffer + len);
+		if ((p_abn_info->underrun > UNDERRUN_MIN_TIMES_REPORT || p_abn_info->signal_miss > 0)) {
+
+			mm_fb_audio_kevent_named(OPLUS_AUDIO_EVENTID_QCOM_AFE_UNDERRUN_ERR, \
+					MM_FB_KEY_RATELIMIT_5MIN, "payload@@QCOM adsp afe underrun or signal miss, " \
+					"underrun=%d,signal_miss=%d,port_id=0x%x,sample_rate=%d,acdb_id=%d,topology=0x%x", \
+					p_abn_info->underrun, \
+					p_abn_info->signal_miss, \
+					port_id, \
+					this_afe.afe_sample_rates[port_index], \
+					this_afe.dev_acdb_id[port_index], \
+					this_afe.topology[port_index]);
+		}
+		pr_debug("%s: underrun = %d, signal_miss = %d, port_id = 0x%x, dev_acdb_id = %d, topology=0x%x\n", __func__,
+				p_abn_info->underrun, p_abn_info->signal_miss, port_id, this_afe.dev_acdb_id[port_index], this_afe.topology[port_index]);
+	}
+
+done:
+	if (buffer) {
+		kfree(buffer);
+	}
+	return ret;
+}
+#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
+
+#ifdef OPLUS_FEATURE_SMARTPA_PM
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+int get_smartpa_info(void);
+#endif
+
+static int afe_smartpa_pm_port(void)
+{
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+	int port = READ_ONCE(afe_port_id_tfa_tx);
+
+	if (!q6core_is_adsp_ready())
+		return -ENETRESET;
+	if (get_smartpa_info() == 1 &&
+	    afe_get_topology(port) == TOPOLOGY_TFADSP_ID_TX)
+		return port;
+#endif
+	return -ENODEV;
+}
+
+int afe_smartpa_pm_set_state(u32 value)
+{
+	int port = afe_smartpa_pm_port();
+	struct param_hdr_v3 header = {
+		.module_id = MODULE_ID_SMARTPA_PM,
+		.instance_id = INSTANCE_ID_0,
+		.param_id = AFE_PARAM_ID_SMARTPA_PM_ENABLE,
+		.param_size = sizeof(value),
+	};
+
+	if (port < 0)
+		return port;
+
+	return q6afe_pack_and_set_param_in_band(port, q6audio_get_port_index(port),
+					       header, (u8 *)&value);
+}
+EXPORT_SYMBOL(afe_smartpa_pm_set_state);
+
+int afe_smartpa_pm_get_result(struct afe_smartpa_pm_result *result)
+{
+	int port = afe_smartpa_pm_port();
+	struct param_hdr_v3 header = {
+		.module_id = MODULE_ID_SMARTPA_PM,
+		.instance_id = INSTANCE_ID_0,
+		.param_id = AFE_PARAM_ID_SMARTPA_PM_RESULT,
+		.param_size = sizeof(*result),
+	};
+
+	if (port < 0)
+		return port;
+
+	return afe_oplus_get_param(port, &header, NULL, result, sizeof(*result));
+}
+EXPORT_SYMBOL(afe_smartpa_pm_get_result);
+#endif /* OPLUS_FEATURE_SMARTPA_PM */
 
 /*
  * This function shouldn't be called directly. Instead call
@@ -2490,6 +2823,57 @@ fail_cmd:
 	return ret;
 }
 
+#ifdef OPLUS_FEATURE_EAR_PROTECTION
+static int afe_ear_protection_check_port(int port)
+{
+	if (port < 0 || port > U16_MAX || q6audio_validate_port(port) < 0)
+		return -EINVAL;
+	if (!q6core_is_adsp_ready())
+		return -ENETRESET;
+	if (afe_get_topology(port) != TOPOLOGY_ID_EAR_PROTECTION)
+		return -ENODEV;
+
+	return 0;
+}
+
+int afe_ear_protection_get_peak_val(int port_id,
+				   struct afe_ear_protection_peak *peak)
+{
+	struct param_hdr_v3 header = {
+		.module_id = MODULE_ID_EAR_PROTECTION,
+		.instance_id = INSTANCE_ID_0,
+		.param_id = AFE_PARAM_ID_EAR_PROTECTION_GET_PARAM,
+		.param_size = sizeof(*peak),
+	};
+	int ret = afe_ear_protection_check_port(port_id);
+
+	if (ret)
+		return ret;
+
+	return afe_oplus_get_param(port_id, &header, NULL, peak, sizeof(*peak));
+}
+EXPORT_SYMBOL(afe_ear_protection_get_peak_val);
+
+int afe_ear_protection_ctrl_set(int port_id, unsigned int value)
+{
+	struct param_hdr_v3 header = {
+		.module_id = MODULE_ID_EAR_PROTECTION,
+		.instance_id = INSTANCE_ID_0,
+		.param_id = AFE_PARAM_ID_EAR_PROTECTION_ENABLE,
+		.param_size = sizeof(value),
+	};
+	int ret = afe_ear_protection_check_port(port_id);
+
+	if (ret)
+		return ret;
+
+	return q6afe_pack_and_set_param_in_band(port_id,
+					       q6audio_get_port_index(port_id),
+					       header, (u8 *)&value);
+}
+EXPORT_SYMBOL(afe_ear_protection_ctrl_set);
+#endif /* OPLUS_FEATURE_EAR_PROTECTION */
+
 static int afe_spk_prot_prepare(int src_port, int dst_port, int param_id,
 		union afe_spkr_prot_config *prot_config, uint32_t param_size)
 {
@@ -2540,6 +2924,17 @@ static int afe_spk_prot_prepare(int src_port, int dst_port, int param_id,
 	case AFE_PARAM_ID_SP_V2_EX_VI_FTM_CFG:
 		param_info.module_id = AFE_MODULE_SPEAKER_PROTECTION_V2_EX_VI;
 		break;
+	#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+	case AFE_PARAM_ID_TFADSP_RX_CFG:
+	case AFE_PARAM_ID_TFADSP_RX_SET_BYPASS:
+	case AFE_PARAM_ID_TFADSP_RX_SET_HAPTIC_GAIN:
+		param_info.module_id = AFE_MODULE_ID_TFADSP_RX;
+		break;
+
+	case AFE_PARAM_ID_TFADSP_TX_SET_ENABLE:
+		param_info.module_id = AFE_MODULE_ID_TFADSP_TX;
+		break;
+	#endif/* OPLUS_FEATURE_TFA98XX_VI_FEEDBACK */
 	case AFE_PARAM_ID_SP_V4_VI_CHANNEL_MAP_CFG:
 	case AFE_PARAM_ID_SP_V4_VI_OP_MODE_CFG:
 	case AFE_PARAM_ID_SP_V4_VI_R0T0_CFG:
@@ -9559,6 +9954,10 @@ int afe_close(int port_id)
 		pr_debug("%s: Not a MAD port\n", __func__);
 	}
 
+	#ifdef CONFIG_OPLUS_FEATURE_MM_FEEDBACK
+	get_afe_abnormal_info(port_id);
+	#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
+
 	mutex_lock(&this_afe.afe_cmd_lock);
 	port_index = afe_get_port_index(port_id);
 	if ((port_index >= 0) && (port_index < AFE_MAX_PORTS)) {
@@ -12027,6 +12426,238 @@ static void afe_release_uevent_data(struct kobject *kobj)
 	kfree(data);
 }
 
+#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+int tfa_get_port_id(int mi2s_id, int direct)
+{
+	if(!direct) {
+		switch (mi2s_id) {
+			case 0:
+				return AFE_PORT_ID_PRIMARY_MI2S_RX;
+			case 1:
+				return AFE_PORT_ID_SECONDARY_MI2S_RX;
+			case 2:
+				return AFE_PORT_ID_TERTIARY_MI2S_RX;
+			case 3:
+				return AFE_PORT_ID_QUATERNARY_MI2S_RX;
+			case 4:
+				return AFE_PORT_ID_QUINARY_MI2S_RX;
+			case 5:
+				return AFE_PORT_ID_SENARY_MI2S_RX;
+			default:
+				return AFE_PORT_ID_TERTIARY_MI2S_RX;
+		}
+	} else {
+		switch (mi2s_id) {
+			case 0:
+				return AFE_PORT_ID_PRIMARY_MI2S_TX;
+			case 1:
+				return AFE_PORT_ID_SECONDARY_MI2S_TX;
+			case 2:
+				return AFE_PORT_ID_TERTIARY_MI2S_TX;
+			case 3:
+				return AFE_PORT_ID_QUATERNARY_MI2S_TX;
+			case 4:
+				return AFE_PORT_ID_QUINARY_MI2S_TX;
+			case 5:
+				return AFE_PORT_ID_SENARY_MI2S_TX;
+			default:
+				return AFE_PORT_ID_TERTIARY_MI2S_TX;
+		}
+	}
+}
+
+int send_tfa_cal_apr(void *buf, int cmd_size, bool bRead)
+{
+	int result, port_id = READ_ONCE(afe_port_id_tfa_rx);
+	int port_index;
+	u32 payload_size = 0;
+	size_t len;
+	struct rtac_cal_block_data *tfa_cal = &(this_afe.tfa_cal);
+	struct mem_mapping_hdr mem_hdr;
+	struct param_hdr_v3  param_hdr;
+
+	pr_debug("%s\n", __func__);
+
+	if (!buf || cmd_size <= 0 || cmd_size > SZ_4K - sizeof(param_hdr))
+		return -EINVAL;
+
+	port_index = q6audio_get_port_index(port_id);
+	if (port_index < 0 || port_index >= AFE_MAX_PORTS)
+		return -EINVAL;
+
+	memset(&mem_hdr, 0, sizeof(mem_hdr));
+	memset(&param_hdr, 0, sizeof(param_hdr));
+
+	mutex_lock(&afe_tfa_cal_lock);
+	if (!tfa_cal->map_data.mem_handle) {
+		/*Minimal chunk size is 4K*/
+		tfa_cal->map_data.map_size = SZ_4K;
+		result = msm_audio_ion_alloc(&(tfa_cal->map_data.mem_handle),
+								tfa_cal->map_data.map_size,
+								&(tfa_cal->cal_data.paddr),
+								&len,
+								&(tfa_cal->cal_data.kvaddr));
+		if (result < 0) {
+			pr_err("%s: allocate buffer failed! ret = %d\n",
+				__func__, result);
+			goto err;
+		}
+		pr_debug("%s: paddr 0x%pK, kvaddr 0x%pK, map_size 0x%x\n",
+				__func__,
+				&tfa_cal->cal_data.paddr,
+				tfa_cal->cal_data.kvaddr,
+				tfa_cal->map_data.map_size);
+	}
+
+	if (!READ_ONCE(tfa_cal->map_data.map_handle)) {
+		result = afe_map_rtac_block(tfa_cal);
+		if (result < 0) {
+			pr_err("%s: map buffer failed! ret = %d\n",
+				__func__, result);
+			goto err;
+		}
+	}
+
+	/* Pack message header with data */
+	param_hdr.module_id = AFE_MODULE_ID_TFADSP_RX;
+	param_hdr.instance_id = INSTANCE_ID_0;
+	param_hdr.param_size = cmd_size;
+
+	if (!bRead) {
+		param_hdr.param_id = AFE_PARAM_ID_TFADSP_RX_CFG;
+
+		result = q6common_pack_pp_params(tfa_cal->cal_data.kvaddr,
+						 &param_hdr, buf, &payload_size);
+		if (result)
+			goto err;
+		tfa_cal->cal_data.size = payload_size;
+	}
+	else {
+		param_hdr.param_id = AFE_PARAM_ID_TFADSP_RX_GET_RESULT;
+		tfa_cal->cal_data.size = cmd_size + sizeof(param_hdr);
+		memset(tfa_cal->cal_data.kvaddr, 0, tfa_cal->cal_data.size);
+	}
+
+	/*Send/Get package to/from ADSP*/
+	mem_hdr.data_payload_addr_lsw =
+		lower_32_bits(tfa_cal->cal_data.paddr);
+	mem_hdr.data_payload_addr_msw =
+		msm_audio_populate_upper_32_bits(tfa_cal->cal_data.paddr);
+	mem_hdr.mem_map_handle = READ_ONCE(tfa_cal->map_data.map_handle);
+	if (!mem_hdr.mem_map_handle) {
+		result = -ENETRESET;
+		goto err;
+	}
+
+	pr_debug("%s: Sending tfa_cal port = 0x%x, cal size = %zd, cal addr = 0x%pK\n",
+		__func__, port_id, tfa_cal->cal_data.size, &tfa_cal->cal_data.paddr);
+
+	result = afe_q6_interface_prepare();
+	if (result != 0) {
+		pr_err("%s: Q6 interface prepare failed %d\n", __func__, result);
+		goto err;
+	}
+
+	if (!bRead) {
+		if (q6common_is_instance_id_supported())
+			result = q6afe_set_params_v3(port_id, port_index, &mem_hdr, NULL, payload_size);
+		else
+			result = q6afe_set_params_v2(port_id, port_index, &mem_hdr, NULL, payload_size);
+	} else {
+		u8 *resp = tfa_cal->cal_data.kvaddr;
+
+		result = afe_oplus_get_param(port_id, &param_hdr, &mem_hdr,
+					     NULL, 0);
+		if (result) {
+			pr_err("%s: get response from port 0x%x failed: %d\n",
+			       __func__, port_id, result);
+			goto err;
+		}
+
+		if (q6common_is_instance_id_supported())
+			resp += sizeof(struct param_hdr_v3);
+		else
+			resp += sizeof(struct param_hdr_v1);
+		memcpy(buf, resp, cmd_size);
+	}
+
+err:
+	mutex_unlock(&afe_tfa_cal_lock);
+	return result;
+}
+EXPORT_SYMBOL(send_tfa_cal_apr);
+
+void send_tfa_cal_unmap_memory(void)
+{
+	u32 handle;
+
+	mutex_lock(&afe_tfa_cal_lock);
+	handle = READ_ONCE(this_afe.tfa_cal.map_data.map_handle);
+	if (handle)
+		afe_unmap_rtac_block(&handle);
+	WRITE_ONCE(this_afe.tfa_cal.map_data.map_handle, 0);
+	mutex_unlock(&afe_tfa_cal_lock);
+}
+EXPORT_SYMBOL(send_tfa_cal_unmap_memory);
+
+int send_tfa_cal_in_band(void *buf, int cmd_size)
+{
+	union afe_spkr_prot_config config = { };
+	int port = READ_ONCE(afe_port_id_tfa_rx);
+
+	if (!buf || cmd_size <= 0 || cmd_size > sizeof(config))
+		return -EINVAL;
+
+	memcpy(&config, buf, cmd_size);
+	return afe_spk_prot_prepare(port, 0, AFE_PARAM_ID_TFADSP_RX_CFG,
+				    &config, sizeof(config));
+}
+EXPORT_SYMBOL(send_tfa_cal_in_band);
+
+int send_tfa_cal_set_bypass(void *buf, int cmd_size)
+{
+	union afe_spkr_prot_config config = { };
+	int port = READ_ONCE(afe_port_id_tfa_rx);
+
+	if (!buf || cmd_size <= 0 || cmd_size > sizeof(config))
+		return -EINVAL;
+
+	memcpy(&config, buf, cmd_size);
+	return afe_spk_prot_prepare(port, 0, AFE_PARAM_ID_TFADSP_RX_SET_BYPASS,
+				    &config, sizeof(config));
+}
+EXPORT_SYMBOL(send_tfa_cal_set_bypass);
+
+int send_tfa_cal_set_tx_enable(void *buf, int cmd_size)
+{
+	union afe_spkr_prot_config config = { };
+	int port = READ_ONCE(afe_port_id_tfa_tx);
+
+	if (!buf || cmd_size <= 0 || cmd_size > sizeof(config))
+		return -EINVAL;
+
+	memcpy(&config, buf, cmd_size);
+	return afe_spk_prot_prepare(port, 0, AFE_PARAM_ID_TFADSP_TX_SET_ENABLE,
+				    &config, sizeof(config));
+}
+EXPORT_SYMBOL(send_tfa_cal_set_tx_enable);
+
+void set_smartpa_info(int pa_id, int mi2s_id)
+{
+	WRITE_ONCE(afe_port_id_tfa_rx, tfa_get_port_id(mi2s_id, AFE_PORT_RX));
+	WRITE_ONCE(afe_port_id_tfa_tx, tfa_get_port_id(mi2s_id, AFE_PORT_TX));
+	WRITE_ONCE(smartpa_id, pa_id);
+}
+EXPORT_SYMBOL(set_smartpa_info);
+
+int get_smartpa_info(void)
+{
+	return READ_ONCE(smartpa_id);
+}
+EXPORT_SYMBOL(get_smartpa_info);
+
+#endif /* OPLUS_FEATURE_TFA98XX_VI_FEEDBACK */
+
 int __init afe_init(void)
 {
 	int i = 0, ret;
@@ -12099,6 +12730,13 @@ int __init afe_init(void)
 
 void afe_exit(void)
 {
+	#ifdef OPLUS_FEATURE_TFA98XX_VI_FEEDBACK
+	if (this_afe.tfa_cal.map_data.map_handle) {
+		afe_unmap_rtac_block(&this_afe.tfa_cal.map_data.map_handle);
+		this_afe.tfa_cal.map_data.map_handle = 0;
+	}
+	#endif /* OPLUS_FEATURE_TFA98XX_VI_FEEDBACK */
+
 	if (this_afe.apr) {
 		apr_reset(this_afe.apr);
 		atomic_set(&this_afe.state, 0);
