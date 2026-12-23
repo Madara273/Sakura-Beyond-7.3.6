@@ -5223,8 +5223,6 @@ static void android_vh_scheduler_tick(void *unused, struct rq *rq)
 	if (update_preferred_cluster(grp, rq->curr, old_load, true))
 		set_preferred_cluster(grp);
 	rcu_read_unlock();
-
-	walt_lb_tick(rq);
 }
 
 static void android_rvh_schedule(void *unused, struct task_struct *prev,
@@ -5577,11 +5575,12 @@ static void walt_init(struct work_struct *work)
 
 	register_walt_hooks();
 	walt_fixup_init();
-	walt_lb_init();
-	walt_rt_init();
+	/*
+	 * WALT only tracks the load here. CASS places the tasks, the fair class
+	 * balances them and schedutil picks the frequency, so the load balancer,
+	 * the RT placement, the CPU halting and the MVP queue stay off.
+	 */
 	walt_cfs_init();
-	walt_halt_init();
-	walt_mvp_lock_ordering_init();
 
 	wait_for_completion_interruptible(&tick_sched_clock_completion);
 
@@ -5612,7 +5611,6 @@ static void walt_init(struct work_struct *work)
 	walt_register_sysctls();
 
 	input_boost_init();
-	core_ctl_init();
 	waltgov_register();
 
 	i = match_string(sched_feat_names, __SCHED_FEAT_NR, "TTWU_QUEUE");

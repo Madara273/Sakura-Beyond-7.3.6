@@ -447,6 +447,9 @@ int walt_pause_cpus(struct cpumask *cpus, enum pause_client client)
 {
 	if (walt_disabled)
 		return -EAGAIN;
+	/* no drain thread: halting is off, see walt_init() */
+	if (!walt_drain_thread)
+		return 0;
 	return walt_halt_cpus(cpus, client, HALT);
 }
 EXPORT_SYMBOL_GPL(walt_pause_cpus);
@@ -455,6 +458,9 @@ int walt_partial_pause_cpus(struct cpumask *cpus, enum pause_client client)
 {
 	if (walt_disabled)
 		return -EAGAIN;
+	/* no drain thread: halting is off, see walt_init() */
+	if (!walt_drain_thread)
+		return 0;
 	return walt_halt_cpus(cpus, client, PARTIAL_HALT);
 }
 EXPORT_SYMBOL_GPL(walt_partial_pause_cpus);
@@ -491,6 +497,9 @@ int walt_resume_cpus(struct cpumask *cpus, enum pause_client client)
 {
 	if (walt_disabled)
 		return -EAGAIN;
+	/* no drain thread: halting is off, see walt_init() */
+	if (!walt_drain_thread)
+		return 0;
 	return walt_start_cpus(cpus, client, HALT);
 }
 EXPORT_SYMBOL_GPL(walt_resume_cpus);
@@ -499,6 +508,9 @@ int walt_partial_resume_cpus(struct cpumask *cpus, enum pause_client client)
 {
 	if (walt_disabled)
 		return -EAGAIN;
+	/* no drain thread: halting is off, see walt_init() */
+	if (!walt_drain_thread)
+		return 0;
 	return walt_start_cpus(cpus, client, PARTIAL_HALT);
 }
 EXPORT_SYMBOL_GPL(walt_partial_resume_cpus);
