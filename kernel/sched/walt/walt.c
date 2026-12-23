@@ -5529,6 +5529,19 @@ static int walt_init_stop_handler(void *data)
 	return 0;
 }
 
+/* Load of the last window for schedutil, on the capacity scale */
+bool walt_sugov_util(int cpu, unsigned long *util)
+{
+	struct walt_cpu_load load = {};
+	unsigned int reason = 0;
+
+	if (unlikely(walt_disabled))
+		return false;
+
+	*util = cpu_util_freq_walt(cpu, &load, &reason);
+	return true;
+}
+
 static void walt_init_tg_pointers(void)
 {
 	struct cgroup_subsys_state *css = &root_task_group.css;

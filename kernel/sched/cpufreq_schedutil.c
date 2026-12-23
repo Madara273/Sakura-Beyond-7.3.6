@@ -248,11 +248,17 @@ unsigned long sugov_effective_cpu_perf(int cpu, unsigned long actual,
 
 static void sugov_get_util(struct sugov_cpu *sg_cpu, unsigned long boost)
 {
-	unsigned long min, max, util = scx_cpuperf_target(sg_cpu->cpu);
+	unsigned long min, max, walt_util, util = scx_cpuperf_target(sg_cpu->cpu);
 
-	if (!scx_switched_all())
-		util += cpu_util_cfs_boost(sg_cpu->cpu);
-	util = effective_cpu_util(sg_cpu->cpu, util, &min, &max);
+	if (walt_sugov_util(sg_cpu->cpu, &walt_util)) {
+		/* The WALT load already includes RT, DL and IRQ time */
+		util = effective_cpu_util(sg_cpu->cpu, 0, &min, &max);
+		util = max(util, walt_util);
+	} else {
+		if (!scx_switched_all())
+			util += cpu_util_cfs_boost(sg_cpu->cpu);
+		util = effective_cpu_util(sg_cpu->cpu, util, &min, &max);
+	}
 	util = max(util, boost);
 	sg_cpu->bw_min = min;
 	sg_cpu->bw_max = max;
