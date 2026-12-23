@@ -1683,7 +1683,7 @@ static int mem_dump_alloc_with_cma(struct platform_device *pdev,
 {
 	struct device_node *node = pdev->dev.of_node;
 	struct device *dev = &pdev->dev;
-	struct device_node *mem_buf_node;
+	struct device_node *mem_buf_node, *child;
 	struct md_region md_entry;
 	size_t total_size;
 	dma_addr_t dma_handle;
@@ -1701,6 +1701,14 @@ static int mem_dump_alloc_with_cma(struct platform_device *pdev,
 		dev_err(dev,
 			"Failed to initialize reserved mem, ret %d\n", ret);
 		return ret;
+	}
+
+	/* The static dumps can be grouped in a node of their own */
+	for_each_available_child_of_node(dev->of_node, child) {
+		if (of_property_read_bool(child, "qcom,static-mem-dump")) {
+			node = child;
+			break;
+		}
 	}
 
 	total_size = ret = 0;
