@@ -1219,6 +1219,7 @@ soc: soc { };
 			      "gpucc",
 			      "videocc";
 		#clock-cells = <1>;
+		status = "disabled";
 	};
 
 	cpufreq_hw: qcom,cpufreq-hw {
@@ -3244,6 +3245,7 @@ soc: soc { };
 		iommus = <&apps_smmu 0x0584 0x0011>,
 			 <&apps_smmu 0x0594 0x0011>;
 		qcom,iommu-dma = "atomic";
+		status = "disabled";
 	};
 
 	qcom,pmic_glink {
