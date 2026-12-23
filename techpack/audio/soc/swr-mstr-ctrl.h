@@ -12,7 +12,6 @@
 #include <linux/pm.h>
 #include <soc/swr-common.h>
 
-#ifdef CONFIG_DEBUG_FS
 #include <linux/debugfs.h>
 #include <linux/uaccess.h>
 
@@ -22,7 +21,6 @@
 #define BYTES_PER_LINE          12
 #define SWR_MSTR_RD_BUF_LEN      8
 #define SWR_MSTR_WR_BUF_LEN      32
-#endif
 
 #define SWR_ROW_48		0
 #define SWR_ROW_50		1
