@@ -1133,60 +1133,6 @@ walt_select_task_rq_fair(void *unused, struct task_struct *p, int prev_cpu,
 	*target_cpu = walt_find_energy_efficient_cpu(p, prev_cpu, sync, sibling_count_hint);
 }
 
-static void walt_binder_low_latency_set(void *unused, struct task_struct *task,
-					bool sync, struct binder_proc *proc)
-{
-	struct walt_task_struct *wts = (struct walt_task_struct *) android_task_vendor_data(task);
-
-	if (unlikely(walt_disabled))
-		return;
-	if (task && ((task_in_related_thread_group(current) &&
-			task->group_leader->prio < MAX_RT_PRIO) ||
-			(current->group_leader->prio < MAX_RT_PRIO &&
-			task_in_related_thread_group(task))))
-		wts->low_latency |= WALT_LOW_LATENCY_BINDER;
-	else
-		/*
-		 * Clear low_latency flag if criterion above is not met, this
-		 * will handle usecase where for a binder thread WALT_LOW_LATENCY_BINDER
-		 * is set by one task and before WALT clears this flag after timer expiry
-		 * some other task tries to use same binder thread.
-		 *
-		 * The only gets cleared when binder transaction is initiated
-		 * and the above condition to set flasg is nto satisfied.
-		 */
-		wts->low_latency &= ~WALT_LOW_LATENCY_BINDER;
-
-}
-
-static void binder_set_priority_hook(void *data,
-				struct binder_transaction *bndrtrans, struct task_struct *task)
-{
-	struct walt_task_struct *wts = (struct walt_task_struct *) android_task_vendor_data(task);
-	struct walt_task_struct *current_wts =
-			(struct walt_task_struct *) android_task_vendor_data(current);
-
-	if (unlikely(walt_disabled))
-		return;
-
-	if (bndrtrans && !(bndrtrans->flags & TF_ONE_WAY) && current_wts->boost == TASK_BOOST_STRICT_MAX) {
-		bndrtrans->android_vendor_data1  = wts->boost;
-		wts->boost = TASK_BOOST_STRICT_MAX;
-	}
-}
-
-static void binder_restore_priority_hook(void *data,
-				struct binder_transaction *bndrtrans, struct task_struct *task)
-{
-	struct walt_task_struct *wts = (struct walt_task_struct *) android_task_vendor_data(task);
-
-	if (unlikely(walt_disabled))
-		return;
-
-	if (bndrtrans && wts->boost == TASK_BOOST_STRICT_MAX)
-		wts->boost = bndrtrans->android_vendor_data1;
-}
-
 /*
  * Higher prio mvp can preempt lower prio mvp.
  *
@@ -1197,19 +1143,7 @@ static void binder_restore_priority_hook(void *data,
  */
 int walt_get_mvp_task_prio(struct task_struct *p)
 {
-	if (walt_procfs_low_latency_task(p) ||
-			walt_pipeline_low_latency_task(p))
-		return WALT_LL_PIPE_MVP;
-
-	if (per_task_boost(p) == TASK_BOOST_STRICT_MAX)
-		return WALT_TASK_BOOST_MVP;
-
-	if (walt_binder_low_latency_task(p))
-		return WALT_BINDER_MVP;
-
-	if (task_rtg_high_prio(p))
-		return WALT_RTG_MVP;
-
+	/* Linux 7.3 has no hook to pick these tasks first, BORE ranks them */
 	return WALT_NOT_MVP;
 }
 
@@ -1415,135 +1349,7 @@ out:
 	raw_spin_unlock(&rq->__lock);
 }
 
-/*
- * When preempt = false and nopreempt = false, we leave the preemption
- * decision to CFS.
- */
-static void walt_cfs_check_preempt_wakeup(void *unused, struct rq *rq, struct task_struct *p,
-					  bool *preempt, bool *nopreempt, int wake_flags,
-					  struct sched_entity *se, struct sched_entity *pse)
-{
-	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
-	struct walt_task_struct *wts_p = (struct walt_task_struct *) android_task_vendor_data(p);
-	struct task_struct *c = rq->curr;
-	struct walt_task_struct *wts_c = (struct walt_task_struct *) android_task_vendor_data(rq->curr);
-	bool resched = false, skip_mvp;
-	bool p_is_mvp, curr_is_mvp;
-
-	if (unlikely(walt_disabled))
-		return;
-
-	p_is_mvp = !list_empty(&wts_p->mvp_list) && wts_p->mvp_list.next;
-	curr_is_mvp = !list_empty(&wts_c->mvp_list) && wts_c->mvp_list.next;
-
-	/*
-	 * current is not MVP, so preemption decision
-	 * is simple.
-	 */
-	if (!curr_is_mvp) {
-		if (p_is_mvp && !wrq->skip_mvp)
-			goto preempt;
-		return; /* CFS decides preemption */
-	}
-
-	/*
-	 * current is MVP. update its runtime before deciding the
-	 * preemption.
-	 */
-	skip_mvp = wrq->skip_mvp;
-	walt_cfs_account_mvp_runtime(rq, c);
-	resched = (skip_mvp != wrq->skip_mvp) || (wrq->mvp_tasks.next != &wts_c->mvp_list);
-
-	/*
-	 * current is no longer eligible to run. It must have been
-	 * picked (because of MVP) ahead of other tasks in the CFS
-	 * tree, so drive preemption to pick up the next task from
-	 * the tree, which also includes picking up the first in
-	 * the MVP queue.
-	 */
-	if (resched)
-		goto preempt;
-
-	/* current is the first in the queue, so no preemption */
-	*nopreempt = true;
-	trace_walt_cfs_mvp_wakeup_nopreempt(c, wts_c, walt_cfs_mvp_task_limit(c));
-	return;
-preempt:
-	*preempt = true;
-	trace_walt_cfs_mvp_wakeup_preempt(p, wts_p, walt_cfs_mvp_task_limit(p));
-}
-
-#ifdef CONFIG_FAIR_GROUP_SCHED
-/* Walk up scheduling entities hierarchy */
-#define for_each_sched_entity(se) \
-		for (; se; se = se->parent)
-#else	/* !CONFIG_FAIR_GROUP_SCHED */
-#define for_each_sched_entity(se) \
-		for (; se; se = NULL)
-#endif
-
-static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct task_struct **p,
-					    struct task_struct *prev)
-{
-	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
-	struct walt_task_struct *wts;
-	struct task_struct *mvp;
-
-	if (unlikely(walt_disabled))
-		return;
-
-	if ((*p) && (*p) != prev && ((*p)->on_cpu == 1 || (*p)->on_rq == 0 ||
-				     (*p)->on_rq == TASK_ON_RQ_MIGRATING ||
-				     task_thread_info(*p)->cpu != cpu_of(rq)))
-		WALT_BUG(WALT_BUG_UPSTREAM, *p,
-			 "picked %s(%d) on_cpu=%d on_rq=%d p->cpu=%d cpu_of(rq)=%d kthread=%d\n",
-			 (*p)->comm, (*p)->pid, (*p)->on_cpu,
-			 (*p)->on_rq, task_thread_info(*p)->cpu,
-			 cpu_of(rq), ((*p)->flags & PF_KTHREAD));
-
-	/* RQ is in MVP throttled state*/
-	if (wrq->skip_mvp)
-		return;
-
-	if (list_empty(&wrq->mvp_tasks)) {
-		wrq->mvp_arrival_time = 0;
-		return;
-	}
-
-	/* Return the first task from MVP queue */
-	wts = list_first_entry(&wrq->mvp_tasks, struct walt_task_struct, mvp_list);
-	mvp = wts_to_ts(wts);
-
-	*p = mvp;
-
-	/* TODO: check with team if it is fine in case clock is not updated */
-	/* Mark arrival of MVP task */
-	if (!wrq->mvp_arrival_time) {
-		update_rq_clock(rq);
-		wrq->mvp_arrival_time = rq->clock;
-	}
-
-	if ((*p) && (*p) != prev && ((*p)->on_cpu == 1 || (*p)->on_rq == 0 ||
-				     (*p)->on_rq == TASK_ON_RQ_MIGRATING ||
-				     task_thread_info(*p)->cpu != cpu_of(rq)))
-		WALT_BUG(WALT_BUG_UPSTREAM, *p,
-			 "picked %s(%d) on_cpu=%d on_rq=%d p->cpu=%d cpu_of(rq)=%d kthread=%d\n",
-			 (*p)->comm, (*p)->pid, (*p)->on_cpu,
-			 (*p)->on_rq, task_thread_info(*p)->cpu,
-			 cpu_of(rq), ((*p)->flags & PF_KTHREAD));
-
-	trace_walt_cfs_mvp_pick_next(mvp, wts, walt_cfs_mvp_task_limit(mvp));
-}
-
 void walt_cfs_init(void)
 {
 	register_trace_android_rvh_select_task_rq_fair(walt_select_task_rq_fair, NULL);
-
-	register_trace_android_vh_binder_wakeup_ilocked(walt_binder_low_latency_set, NULL);
-
-	register_trace_android_vh_binder_set_priority(binder_set_priority_hook, NULL);
-	register_trace_android_vh_binder_restore_priority(binder_restore_priority_hook, NULL);
-
-	register_trace_android_rvh_check_preempt_wakeup_fair(walt_cfs_check_preempt_wakeup, NULL);
-	register_trace_android_rvh_replace_next_task_fair(walt_cfs_replace_next_task_fair, NULL);
 }
