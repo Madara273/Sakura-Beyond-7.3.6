@@ -10,7 +10,6 @@
 #include "walt.h"
 #include "trace.h"
 
-extern struct task_struct *pick_migrate_task(struct rq *rq);
 
 #ifdef CONFIG_HOTPLUG_CPU
 
@@ -122,7 +121,7 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		if (rq->nr_running == 1)
 			break;
 
-		next = pick_migrate_task(rq);
+		next = pick_migrate_task(rq, &orf);
 
 		/*
 		 * A delayed-dequeue entity counts in nr_running but the fair
@@ -195,8 +194,6 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 	rq->stop = stop;
 }
 
-void __balance_callbacks(struct rq *rq);
-
 static int drain_rq_cpu_stop(void *data)
 {
 	struct rq *rq = this_rq();
@@ -218,7 +215,7 @@ static int drain_rq_cpu_stop(void *data)
 	 * the default (0 or balance_push_callback);
 	 */
 	wrq->enqueue_counter = 0;
-	__balance_callbacks(rq);
+	__balance_callbacks(rq, NULL);
 	if (wrq->enqueue_counter)
 		WALT_BUG(WALT_BUG_WALT, NULL, "cpu: %d task was re-enqueued", cpu_of(rq));
 

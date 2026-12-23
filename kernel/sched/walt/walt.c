@@ -3199,7 +3199,7 @@ static void remove_task_from_group(struct task_struct *p)
 	transfer_busy_time(rq, wts->grp, p, REM_TASK);
 	list_del_init(&wts->grp_list);
 	rcu_assign_pointer(wts->grp, NULL);
-	__task_rq_unlock(rq, &rf);
+	__task_rq_unlock(rq, p, &rf);
 
 	if (!list_empty(&grp->tasks)) {
 		empty_group = 0;
@@ -3234,7 +3234,7 @@ add_task_to_group(struct task_struct *p, struct walt_related_thread_group *grp)
 	transfer_busy_time(rq, grp, p, ADD_TASK);
 	list_add(&wts->grp_list, &grp->tasks);
 	rcu_assign_pointer(wts->grp, grp);
-	__task_rq_unlock(rq, &rf);
+	__task_rq_unlock(rq, p, &rf);
 
 	_set_preferred_cluster(grp);
 
@@ -5452,34 +5452,6 @@ int walt_get_cpus_in_state1(struct cpumask *cpus)
 }
 EXPORT_SYMBOL_GPL(walt_get_cpus_in_state1);
 
-static void walt_cgroup_force_kthread_migration(void *unused, struct task_struct *tsk,
-					       struct cgroup *dst_cgrp,
-					       bool *force_migration)
-{
-	/* no depenency on walt_disabled flag here */
-
-	/*
-	 * RT kthreads may be born in a cgroup with no rt_runtime allocated.
-	 * Just say no.
-	 */
-#ifdef CONFIG_RT_GROUP_SCHED
-	if (tsk->no_cgroup_migration && (dst_cgrp->root->subsys_mask & (1U << cpu_cgrp_id)))
-		return;
-#endif
-
-	/*
-	 * kthreads may acquire PF_NO_SETAFFINITY during initialization.
-	 * If userland migrates such a kthread to a non-root cgroup, it can
-	 * become trapped in a cpuset. Just say no.
-	 */
-#ifdef CONFIG_CPUSETS
-	if ((tsk->no_cgroup_migration || (tsk->flags & PF_NO_SETAFFINITY)) &&
-			(dst_cgrp->root->subsys_mask & (1U << cpuset_cgrp_id)))
-		return;
-#endif
-	*force_migration = true;
-}
-
 static void register_walt_hooks(void)
 {
 	register_trace_android_rvh_wake_up_new_task(android_rvh_wake_up_new_task, NULL);
@@ -5506,8 +5478,6 @@ static void register_walt_hooks(void)
 	register_trace_cpu_frequency_limits(walt_cpu_frequency_limits, NULL);
 	register_trace_android_rvh_do_sched_yield(walt_do_sched_yield, NULL);
 	register_trace_android_rvh_update_thermal_stats(android_rvh_update_thermal_stats, NULL);
-	register_trace_android_rvh_cgroup_force_kthread_migration(
-					walt_cgroup_force_kthread_migration, NULL);
 }
 
 atomic64_t walt_irq_work_lastq_ws;
@@ -5667,8 +5637,14 @@ static void android_vh_update_topology_flags_workfn(void *unused, void *unused2)
 static int walt_module_init(void)
 {
 	/* compile time checks for vendor data size */
-	BUILD_BUG_ON(sizeof(struct walt_task_struct) > CONFIG_GKI_TASK_STRUCT_VENDOR_SIZE_MAX);
+	BUILD_BUG_ON(sizeof(struct walt_task_struct) > ANDROID_TASK_STRUCT_VENDOR_SIZE_MAX);
 	WALT_VENDOR_DATA_SIZE_TEST(struct walt_task_group, struct task_group);
+
+	if (arch_task_struct_size < sizeof(struct task_struct) +
+				    sizeof(struct walt_task_struct)) {
+		pr_err("walt: no room for the task data, staying off\n");
+		return -ENOMEM;
+	}
 
 	register_trace_android_vh_update_topology_flags_workfn(
 			android_vh_update_topology_flags_workfn, NULL);
