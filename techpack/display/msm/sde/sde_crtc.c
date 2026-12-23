@@ -6144,9 +6144,13 @@ static void _sde_crtc_setup_fod_dim(struct sde_crtc_state *cstate,
 	struct dsi_display *display = NULL;
 	int i, icon_stage = INT_MAX, last_stage = 0, stage_offset, max_stage;
 	bool pressed = false, aod = false;
+	u32 land_dbv, dark_dbv;
 	u8 alpha;
 
 	cstate->fod_pressed = false;
+	cstate->fod_land_dbv = 0;
+	cstate->fod_dark_dbv = 0;
+	cstate->fod_level_dbv = 0;
 	if (dim->rect.w) {
 		dim->rect.w = 0;
 		set_bit(SDE_CRTC_DIRTY_DIM_LAYERS, cstate->dirty);
@@ -6178,7 +6182,7 @@ static void _sde_crtc_setup_fod_dim(struct sde_crtc_state *cstate,
 	if (!oplus_fod_session_dim(display, pressed) && (!pressed || cstate->num_dim_layers))
 		return;
 
-	alpha = oplus_fod_dim_alpha(display, aod);
+	alpha = oplus_fod_dim_alpha(display, aod, &land_dbv, &dark_dbv);
 	if (!alpha)
 		return;
 
@@ -6202,6 +6206,9 @@ static void _sde_crtc_setup_fod_dim(struct sde_crtc_state *cstate,
 		.rect = { .w = mode->hdisplay, .h = mode->vdisplay },
 		.color_fill = { .color_3 = alpha },
 	};
+	cstate->fod_land_dbv = land_dbv;
+	cstate->fod_dark_dbv = dark_dbv;
+	cstate->fod_level_dbv = dark_dbv ? oplus_fod_level_dbv(display) : 0;
 	cstate->fod_pressed = pressed;
 	set_bit(SDE_CRTC_DIRTY_DIM_LAYERS, cstate->dirty);
 	SDE_EVT32(DRMID(cstate->base.crtc), dim->stage, alpha, aod);
