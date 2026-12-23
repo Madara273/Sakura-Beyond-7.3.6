@@ -380,4 +380,6 @@ config MSM_ADSPRPC
 	  Provide the downstream FastRPC device and ioctl interfaces used by
 	  Qualcomm DSP services, including the SLPI sensors daemon.
 
+source "drivers/char/lrng/Kconfig"
+
 endmenu
