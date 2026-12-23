@@ -217,6 +217,7 @@ static inline void set_wake_up_idle(bool wake_up_idle)
 }
 
 extern int sched_lpm_disallowed_time(int cpu, u64 *timeout);
+extern bool walt_sugov_util(int cpu, unsigned long *util);
 extern int set_task_boost(int boost, u64 period);
 
 struct notifier_block;
@@ -241,6 +242,11 @@ extern bool should_boost_bus_dcvs(void);
 extern cpumask_t walt_get_halted_cpus(void);
 #else
 static inline void sched_walt_oscillate(unsigned int busy_cpu) { }
+static inline bool walt_sugov_util(int cpu, unsigned long *util)
+{
+	return false;
+}
+
 static inline int sched_lpm_disallowed_time(int cpu, u64 *timeout)
 {
 	return INT_MAX;
