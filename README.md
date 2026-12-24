@@ -1,183 +1,106 @@
-# How do I submit patches to Android Common Kernels
+<p align="center">
+  <img src="assets/sakura-banner.png" alt="Sakura Kernel, dark banner with cherry blossoms in front of a pink moon" width="100%">
+</p>
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
-   - Do not send patches upstream that contain only symbol exports. To be considered for upstream Linux,
-additions of `EXPORT_SYMBOL_GPL()` require an in-tree modular driver that uses the symbol -- so include
-the new driver or changes to an existing driver in the same patchset as the export.
-   - When sending patches upstream, the commit message must contain a clear case for why the patch
-is needed and beneficial to the community. Enabling out-of-tree drivers or functionality is not
-a persuasive case.
+<p align="center">
+  <strong>OnePlus 9 Pro · SM8350 / Lahaina · Matrixx</strong><br>
+  Linux 7.3.6 · Android 16 and 17
+</p>
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#build">Build</a> ·
+  <a href="#authorship-and-license">Authorship</a> ·
+  <a href="#credits">Credits</a>
+</p>
 
-# Common Kernel patch requirements
+Sakura Beyond is a custom kernel for the OnePlus 9 Pro (`lemonadep`). The phone ships
+with Linux 5.4, this kernel runs **Linux 7.3.6** on it. The Qualcomm platform code, the
+OnePlus drivers and the device trees were ported to the new kernel and live in the same
+source tree as the Android common kernel.
 
-- All patches must conform to the Linux kernel coding standards and pass `scripts/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+The kernel on the original base is
+[Sakura.MTX-OP9-Pro](https://github.com/Madara273/Sakura.MTX-OP9-Pro).
 
-Additional requirements are listed below based on patch type
+> [!NOTE]
+> Keep the `boot`, `vendor_boot` and `dtbo` images of a working kernel at hand
+> before you flash this one.
 
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
+| Branch | Purpose |
+| :--- | :--- |
+| `sakura-beyond-7.3` | Release kernel, small, without debugfs and audit. |
+| `beyond-debug` | The same kernel with full logging, to find bugs. |
 
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry picked from commit ...)` line
-    - if applicable, prefer to cherry-pick the commit from the corresponding LTS branch.
-    - append new signature tags (e.g. `Bug:`, `Change-Id:`, etc.) at the end to keep the
-      chronological order.
-    - Example:
-        - if the upstream commit message is
-```
-        important patch from upstream
+The configuration is [sakura-beyond_defconfig](arch/arm64/configs/sakura-beyond_defconfig).
 
-        This is the detailed description of the important patch
+## Features
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
+| Feature | Included work |
+| :--- | :--- |
+| **CASS + WALT** | CASS places the tasks by load, capacity and idle latency. WALT only measures the load for schedutil. |
+| **BORE** | Earlier turns for short bursts of work, on top of EEVDF. CASS picks the CPU, BORE the order on it. |
+| **Sakura I/O** | Default scheduler for the flash storage, with read preference and bounded background writes. |
+| **BBRv3** | Default TCP congestion control. TCP Prague, DualPI2 and CAKE are built in and can be selected by hand. |
+| **MGLRU + zram** | Multi-generational LRU by default, zram with LZ4 and zstd as a second choice. |
+| **LZ4 + zstd** | Development versions of LZ4 1.12.0 and of zstd after 1.6.0. |
+| **LRNG** | Linux Random Number Generator v60. |
+| **Pixelworks Iris 5** | Driver of the display chip in the 9 Pro, ported from Sakura 5.4. |
+| **Fingerprint and AOD** | The bright spot under the finger and the dim layer reach the panel together, the always-on display has its low-light mode. |
+| **KernelSU Next + SUSFS** | Built-in root support with SUSFS v2.4.0 and a hook in the syscall table. |
+| **Wi-Fi monitor + injection** | Monitor mode and packet injection on the built-in QCA6490. |
+| **NetHunter adapters** | RTL8812AU, RTL8814AU, AR9271 and MT7612U for Wi-Fi, USB Bluetooth, HackRF, Airspy, the HID gadget and USB/IP. |
+| **NTFS** | The new in-kernel driver with the upstream changes up to 7.5-rc1. |
+| **ThinLTO** | Link-time optimization of the whole kernel in Clang builds. |
 
-        This is the detailed description of the important patch
+> The firmware files of the external adapters are not part of the kernel.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+## Build
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry picked from commit ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [joe: Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+```sh
+./build.sh
 ```
 
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
+The script asks for the compiler, Eva GCC or Neutron Clang, and creates an AnyKernel3
+ZIP. `./build.sh --bazel` builds with Kleaf instead, `./build.sh --help` lists the options.
 
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`.
-This must be a branch on a tree which is normally merged into Linus's tree and is not rebased. For
-example, don't use `linux-next` which is rebased and never directly merged into Linus's tree, but
-you *can* use SHAs from `net` *or* `net-next`, which are merged into Linus's tree at various points
-in the release.
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
+## Authorship and license
 
-        This is the detailed description of the important patch
+The kernel is licensed under [GPL-2.0](COPYING). You are free to use, change and share
+this code, also in a kernel of your own. The license asks for this in return:
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
+* **Keep the notices.** Copyright, author and license notices stay in the files (section 1).
+* **Mark your changes.** A changed file has to say that you changed it, and when (section 2a).
+* **Share the source.** Whoever gets your kernel can also get its complete source (section 3).
 
-        This is the detailed description of the important patch
+Removing somebody's notice and putting your own name in its place breaks the first
+point, and section 4 ends the rights of those who break the license.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+Please keep the author of a commit as well. Git does it by itself:
 
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+```sh
+git cherry-pick -x <commit>
 ```
 
+This leaves the author, the date and the `Signed-off-by` lines as they are and notes where
+the commit comes from. If you had to adapt it, add your own `Signed-off-by` below the
+others. My commits are signed with my SSH key, so their origin can be checked at any time.
 
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - add a `Bug:` tag with the Android bug (required for patches not accepted into
-a maintainer tree)
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
+This section explains the license in short. It adds no terms to GPL-2.0, and the full
+text in [COPYING](COPYING) is what counts. Work of other people in this tree stays theirs,
+under the notices in the files and in the commits.
 
-        This is the detailed description of the important patch
+## Credits
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+Linux and Android common kernel contributors, Qualcomm and OnePlus OSS.
+Varakumar and TogoFire for their work on SM8350 and new kernels,
+Sultan Alsawaf for CASS, Masahito Suzuki for BORE, the BBR team at Google for BBRv3,
+Oleksandr Natalenko and CachyOS for the ports of BBRv3 and BORE to new kernels,
+the L4S team for TCP Prague, Stephan Müller for LRNG,
+Yann Collet and the LZ4 and zstd developers, Namjae Jeon, Hyunchul Lee and the ntfs
+developers, Juhyung Park for the uname override and the LZ4 port,
+Loukious for the Wi-Fi monitor and injection work, Re4son and the Kali NetHunter
+developers for the injection patches, KernelSU Next, simonpunk for SUSFS and the
+AnyKernel3 contributors.
 
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If a patch has been submitted to the community, but rejected, do NOT use the
-  `FROMLIST:` tag to try to hide this fact.  Use the `ANDROID:` tag as
-  described below as this must be considered as an Android-specific submission,
-  not an upstream submission as the community will not accept these changes
-  as-is.
-
-## Requirements for Android-specific patches: `ANDROID:`
-
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
-
-        This is the detailed description of the important fix
-
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
-
-## Requirements for revert patches:
-
-- Add a reason for the revert
-- Do not delete or modify the revert information that is generated when using
-`git revert`
-- If modifications have been made after creating the revert, include a list of
-these in the commit message
-- Example:
-```
-        Revert "ANDROID: fix android-specific bug in foobar.c"
-
-        This reverts commit a57a7913f53e34c8a8d905444b126b3316146e69.
-
-        Reason for revert: Breaks a lot of internal tests
-
-        Additional modifications: Resolved merge conflicts
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+Maintained by [Madara273](https://github.com/Madara273) ·
+[ravenhoxs@gmail.com](mailto:ravenhoxs@gmail.com)
