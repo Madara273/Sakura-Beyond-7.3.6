@@ -9,6 +9,9 @@
 #include "sde_hw_catalog.h"
 #include "sde_hw_lm.h"
 #include "sde_hw_sspp.h"
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+#include "iris/dsi_iris5_api.h"
+#endif
 #include "sde_hw_color_processing.h"
 #include "sde_dbg.h"
 #include "sde_kms.h"
@@ -983,6 +986,19 @@ static void sde_hw_sspp_setup_csc(struct sde_hw_pipe *ctx,
 	sde_hw_csc_setup(&ctx->hw, idx, data, csc10);
 }
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+int iris_sspp_subblk_offset(struct sde_hw_pipe *ctx, int s_id, u32 *idx)
+{
+	return _sspp_subblk_offset(ctx, s_id, idx);
+}
+
+static void sde_hw_sspp_setup_csc_v2(struct sde_hw_pipe *ctx,
+		const struct sde_format *fmt, struct sde_csc_cfg *data)
+{
+	iris_sde_hw_sspp_setup_csc_v2(ctx, fmt, data);
+}
+#endif
+
 static void sde_hw_sspp_setup_sharpening(struct sde_hw_pipe *ctx,
 		struct sde_hw_sharp_cfg *cfg)
 {
@@ -1528,8 +1544,12 @@ static void _setup_layer_ops(struct sde_hw_pipe *c,
 		c->ops.setup_ts_prefill = sde_hw_sspp_setup_ts_prefill;
 
 	if (test_bit(SDE_SSPP_CSC, &features) ||
-		test_bit(SDE_SSPP_CSC_10BIT, &features))
+		test_bit(SDE_SSPP_CSC_10BIT, &features)) {
 		c->ops.setup_csc = sde_hw_sspp_setup_csc;
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+		c->ops.setup_csc_v2 = sde_hw_sspp_setup_csc_v2;
+#endif
+	}
 
 	if (test_bit(SDE_SSPP_DGM_CSC, &features))
 		c->ops.setup_dgm_csc = sde_hw_sspp_setup_dgm_csc;

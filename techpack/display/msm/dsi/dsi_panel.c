@@ -297,6 +297,12 @@ static int dsi_panel_reset(struct dsi_panel *panel)
 	struct dsi_panel_reset_config *r_config = &panel->reset_config;
 	int i;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/* The second DSI input ends in the Iris5 chip, there is nothing to reset. */
+	if (panel->is_secondary)
+		return 0;
+#endif
+
 	if (!gpio_is_valid(r_config->reset_gpio))
 		goto skip_reset_gpio;
 
@@ -393,6 +399,11 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 {
 	int rc = 0;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->iris_active)
+		iris_power_on(panel);
+#endif
+
 	rc = dsi_pwr_enable_regulator(&panel->power_info, true);
 	if (rc) {
 		DSI_ERR("[%s] failed to enable vregs, rc=%d\n",
@@ -422,18 +433,12 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 	}
 
 #if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active) {
-		iris_power_on(panel);
+	if (panel->iris_active && !panel->is_secondary)
 		iris_reset();
-	}
 #endif
 	rc = dsi_panel_reset(panel);
 	if (rc) {
 		DSI_ERR("[%s] failed to reset panel, rc=%d\n", panel->name, rc);
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-		if (panel->iris_active)
-			iris_power_off(panel);
-#endif
 		goto error_disable_gpio;
 	}
 
@@ -455,6 +460,10 @@ error_disable_vregs:
 	(void)dsi_pwr_enable_regulator(&panel->power_info, false);
 
 exit:
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (rc && panel->iris_active)
+		iris_power_off(panel);
+#endif
 	return rc;
 }
 
@@ -462,10 +471,6 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 {
 	int rc = 0;
 
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active)
-		iris_power_off(panel);
-#endif
 	if (gpio_is_valid(panel->reset_config.disp_en_gpio))
 		gpio_set_value(panel->reset_config.disp_en_gpio, 0);
 
@@ -475,6 +480,11 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 
 	if (gpio_is_valid(panel->reset_config.lcd_mode_sel_gpio))
 		gpio_set_value(panel->reset_config.lcd_mode_sel_gpio, 0);
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->iris_active)
+		iris_power_off(panel);
+#endif
 
 	if (gpio_is_valid(panel->reset_config.panel_vout_gpio))
 		gpio_set_value(panel->reset_config.panel_vout_gpio, 0);
@@ -513,6 +523,56 @@ static bool dsi_panel_has_fod_dbv_pair(const struct dsi_cmd_desc *cmds, u32 coun
 		brightness[0] == MIPI_DCS_SET_DISPLAY_BRIGHTNESS;
 }
 
+static bool dsi_panel_is_dbv_cmd(const struct dsi_cmd_desc *cmd)
+{
+	return cmd->msg.tx_len == 3 &&
+	       *(const u8 *)cmd->msg.tx_buf == MIPI_DCS_SET_DISPLAY_BRIGHTNESS;
+}
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+/*
+ * While Iris5 processes the picture, it takes everything on the link for itself.
+ * The commands for the panel have to be wrapped, the chip then sends them on.
+ */
+static bool dsi_panel_is_behind_iris(struct dsi_panel *panel)
+{
+	return panel->iris_active && iris_is_pt_mode(panel);
+}
+
+static int dsi_panel_tx_iris(struct dsi_panel *panel, struct dsi_cmd_desc *cmds,
+			     u32 count, enum dsi_cmd_set_state state)
+{
+	struct dsi_panel_cmd_set set = {
+		.state = state,
+		.count = count,
+		.cmds = cmds,
+	};
+
+	return iris_pt_send_panel_cmd(panel, &set);
+}
+
+static int dsi_panel_tx_iris_dbv(struct dsi_panel *panel,
+				 const struct dsi_panel_cmd_set *set, const u8 *dbv)
+{
+	struct dsi_cmd_desc *cmds;
+	int rc;
+	u32 i;
+
+	cmds = kmemdup_array(set->cmds, set->count, sizeof(*cmds), GFP_KERNEL);
+	if (!cmds)
+		return -ENOMEM;
+
+	for (i = 0; i < set->count; i++)
+		if (dsi_panel_is_dbv_cmd(&cmds[i]))
+			cmds[i].msg.tx_buf = dbv;
+
+	rc = dsi_panel_tx_iris(panel, cmds, set->count, set->state);
+	kfree(cmds);
+
+	return rc;
+}
+#endif
+
 static int dsi_panel_tx_cmd_set_dbv(struct dsi_panel *panel,
 		enum dsi_cmd_set_type type, const u8 *dbv)
 {
@@ -541,16 +601,9 @@ static int dsi_panel_tx_cmd_set_dbv(struct dsi_panel *panel,
 	}
 
 #if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active && iris_is_pt_mode(panel) && !dbv) {
-		struct dsi_panel_cmd_set cmdset = {
-			.type = type,
-			.state = state,
-			.count = count,
-			.cmds = cmds,
-		};
-
-		return iris_pt_send_panel_cmd(panel, &cmdset);
-	}
+	if (dsi_panel_is_behind_iris(panel))
+		return dbv ? dsi_panel_tx_iris_dbv(panel, &mode->priv_info->cmd_sets[type], dbv) :
+			     dsi_panel_tx_iris(panel, cmds, count, state);
 #endif
 	/* Latch normal/HBM mode with its matching drive level in one burst. */
 	batch_fod_dbv = panel->bl_config.amb670_curve &&
@@ -574,8 +627,7 @@ static int dsi_panel_tx_cmd_set_dbv(struct dsi_panel *panel,
 		if (batch_fod_dbv && !i)
 			cmd.msg.flags |= MIPI_DSI_MSG_BATCH_COMMAND;
 
-		if (dbv && cmd.msg.tx_len == 3 &&
-		    ((const u8 *)cmd.msg.tx_buf)[0] == MIPI_DCS_SET_DISPLAY_BRIGHTNESS)
+		if (dbv && dsi_panel_is_dbv_cmd(&cmd))
 			cmd.msg.tx_buf = dbv;
 		len = dsi_host_transfer_sub(panel->host, &cmd);
 		if (len < 0) {
@@ -640,6 +692,28 @@ static int dsi_panel_tx_cmd_set_brightness(struct dsi_panel *panel,
 	u8 dbv[] = { MIPI_DCS_SET_DISPLAY_BRIGHTNESS, word & 0xff, word >> 8 };
 
 	return dsi_panel_tx_cmd_set_dbv(panel, type, dbv);
+}
+
+/* Write the brightness as it is, whatever Iris5 does with the picture. */
+static int dsi_panel_write_dbv(struct dsi_panel *panel, u16 level)
+{
+	u16 word = dsi_panel_dcs_dbv(panel, level);
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	u8 dbv[] = { MIPI_DCS_SET_DISPLAY_BRIGHTNESS, word & 0xff, word >> 8 };
+	struct dsi_cmd_desc cmd = {
+		.msg = {
+			.type = MIPI_DSI_DCS_LONG_WRITE,
+			.tx_len = sizeof(dbv),
+			.tx_buf = dbv,
+		},
+		.last_command = true,
+	};
+
+	if (dsi_panel_is_behind_iris(panel))
+		return dsi_panel_tx_iris(panel, &cmd, 1, DSI_CMD_SET_STATE_HS);
+#endif
+
+	return mipi_dsi_dcs_set_display_brightness(&panel->mipi_device, word);
 }
 
 static int dsi_panel_amb670_hbm_delay(struct dsi_panel *panel, bool entering_hbm)
@@ -746,10 +820,6 @@ static int dsi_panel_fod_hbm_pair(const struct dsi_panel *panel)
 
 	if (!panel->bl_config.amb670_curve)
 		return -ENOENT;
-#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active)
-		return -ENOENT;
-#endif
 
 	for (i = 0; i + 1 < set->count; i++) {
 		const struct mipi_dsi_msg *control = &set->cmds[i].msg;
@@ -775,6 +845,26 @@ static int dsi_panel_tx_fod_hbm(struct dsi_panel *panel, u32 pair, bool send_pai
 		&panel->cur_mode->priv_info->cmd_sets[DSI_CMD_SET_OPLUS_HBM_ON];
 	ssize_t len;
 	u32 i;
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (dsi_panel_is_behind_iris(panel)) {
+		struct dsi_cmd_desc *cmds;
+		u32 count = 0;
+		int rc;
+
+		cmds = kmalloc_array(set->count, sizeof(*cmds), GFP_KERNEL);
+		if (!cmds)
+			return -ENOMEM;
+
+		for (i = 0; i < set->count; i++)
+			if ((i == pair || i == pair + 1) == send_pair)
+				cmds[count++] = set->cmds[i];
+
+		rc = count ? dsi_panel_tx_iris(panel, cmds, count, set->state) : 0;
+		kfree(cmds);
+		return rc;
+	}
+#endif
 
 	for (i = 0; i < set->count; i++) {
 		struct dsi_cmd_desc cmd = set->cmds[i];
@@ -845,8 +935,7 @@ int dsi_panel_land_fingerprint_hbm(struct dsi_panel *panel, u16 dbv)
 		return 0;
 
 	if (panel->fingerprint_land_dbv || panel->fingerprint_normal_light)
-		ret = mipi_dsi_dcs_set_display_brightness(&panel->mipi_device,
-							  dsi_panel_dcs_dbv(panel, dbv));
+		ret = dsi_panel_write_dbv(panel, dbv);
 	else
 		ret = dsi_panel_tx_cmd_set_brightness(panel, DSI_CMD_SET_OPLUS_HBM_OFF, dbv);
 	if (ret < 0)
@@ -917,8 +1006,7 @@ int dsi_panel_set_fingerprint_hbm(struct dsi_panel *panel, bool enabled, u32 lev
 		if (!ret)
 			panel->amb670_global_hbm = global_hbm;
 	} else if (enabled && !dozing && dsi_panel_fod_normal_light(panel)) {
-		ret = mipi_dsi_dcs_set_display_brightness(&panel->mipi_device,
-				dsi_panel_dcs_dbv(panel, AMB670_NORMAL_DBV_MAX));
+		ret = dsi_panel_write_dbv(panel, AMB670_NORMAL_DBV_MAX);
 		panel->fingerprint_hbm_tail_pending = false;
 	} else if (enabled && !dozing && (pair = dsi_panel_fod_hbm_pair(panel)) >= 0) {
 		unsigned int aor_mode = READ_ONCE(fod_aor_mode);
@@ -1108,13 +1196,13 @@ static int dsi_panel_update_backlight(struct dsi_panel *panel,
 		dsi->mode_flags |= MIPI_DSI_MODE_LPM;
 	}
 
-	bl_lvl = dsi_panel_dcs_dbv(panel, bl_lvl);
 #if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (panel->iris_active && iris_is_pt_mode(panel))
-		rc = iris_update_backlight(1, bl_lvl);
+	/* Iris5 needs the real level, it holds the brightness back during HDR. */
+	if (dsi_panel_is_behind_iris(panel))
+		rc = iris_update_backlight(panel->bl_config.bl_inverted_dbv, bl_lvl);
 	else
 #endif
-	rc = mipi_dsi_dcs_set_display_brightness(dsi, bl_lvl);
+	rc = mipi_dsi_dcs_set_display_brightness(dsi, dsi_panel_dcs_dbv(panel, bl_lvl));
 	if (rc < 0)
 		DSI_ERR("failed to update dcs backlight:%d\n", bl_lvl);
 
@@ -2724,6 +2812,10 @@ static int dsi_panel_parse_cmd_sets(
 				DSI_ERR("failed to allocate cmd set %d, rc = %d\n",
 					i, rc);
 			set->state = DSI_CMD_SET_STATE_LP;
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+			if (iris_is_chip_supported())
+				set->state = DSI_CMD_SET_STATE_HS;
+#endif
 		} else {
 			rc = dsi_panel_parse_cmd_sets_sub(set, i, utils, amb670_curve);
 			if (rc)
@@ -4337,6 +4429,11 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	if (!panel->name)
 		panel->name = DSI_PANEL_DEFAULT_LABEL;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (!trusted_vm_env)
+		iris_query_capability(panel);
+#endif
+
 	/*
 	 * Set panel type to LCD as default.
 	 */
@@ -4498,6 +4595,11 @@ int dsi_panel_drv_init(struct dsi_panel *panel,
 	}
 
 	rc = panel->panel_ops.gpio_request(panel);
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/* The GPIOs belong to the primary panel. */
+	if (panel->is_secondary)
+		rc = 0;
+#endif
 	if (rc) {
 		DSI_ERR("[%s] failed to request gpios, rc=%d\n", panel->name,
 		       rc);
@@ -5083,6 +5185,11 @@ int dsi_panel_update_pps(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->is_secondary)
+		return 0;
+#endif
+
 	mutex_lock(&panel->panel_lock);
 
 	priv_info = panel->cur_mode->priv_info;
@@ -5209,9 +5316,7 @@ int dsi_panel_set_power_mode(struct dsi_panel *panel, int power_mode)
 			if (!panel->fingerprint_land_dbv && !panel->fingerprint_normal_light)
 				dsi_panel_set_fingerprint_hbm(panel, false, level);
 			else
-				mipi_dsi_dcs_set_display_brightness(&panel->mipi_device,
-					dsi_panel_dcs_dbv(panel,
-						dsi_panel_fod_dbv(panel, level)));
+				dsi_panel_write_dbv(panel, dsi_panel_fod_dbv(panel, level));
 			panel->fingerprint_hbm = false;
 			panel->fingerprint_normal_light = false;
 			WRITE_ONCE(panel->fingerprint_landing, false);
@@ -5571,6 +5676,11 @@ int dsi_panel_switch(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->is_secondary)
+		return 0;
+#endif
+
 	mutex_lock(&panel->panel_lock);
 	width = panel->cur_mode->timing.h_active;
 
@@ -5622,6 +5732,11 @@ int dsi_panel_post_switch(struct dsi_panel *panel)
 		DSI_ERR("Invalid params\n");
 		return -EINVAL;
 	}
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->is_secondary)
+		return 0;
+#endif
 
 	mutex_lock(&panel->panel_lock);
 
@@ -5692,6 +5807,13 @@ int dsi_panel_enable(struct dsi_panel *panel)
 		       panel->name, rc);
 		goto error;
 	}
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->is_secondary) {
+		panel->panel_initialized = true;
+		goto error;
+	}
+#endif
 
 	if (panel->panel_mode == DSI_OP_CMD_MODE) {
 		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_CMD_ON);
@@ -5777,6 +5899,11 @@ int dsi_panel_disable(struct dsi_panel *panel)
 		DSI_ERR("invalid params\n");
 		return -EINVAL;
 	}
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (panel->is_secondary)
+		return 0;
+#endif
 
 	mutex_lock(&panel->panel_lock);
 

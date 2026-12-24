@@ -3351,6 +3351,11 @@ static void _sde_plane_update_format_and_rects(struct sde_plane *psde,
 		psde->pipe_hw->ops.setup_dgm_csc(psde->pipe_hw,
 			pstate->multirect_index, pstate->csc_usr_ptr);
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (psde->pipe_hw->ops.setup_csc_v2)
+		psde->pipe_hw->ops.setup_csc_v2(psde->pipe_hw, fmt, pstate->csc_usr_ptr);
+#endif
+
 	if (psde->pipe_hw->ops.set_ubwc_stats_roi) {
 		if (SDE_FORMAT_IS_UBWC(fmt) && !SDE_FORMAT_IS_YUV(fmt))
 			psde->pipe_hw->ops.set_ubwc_stats_roi(psde->pipe_hw,

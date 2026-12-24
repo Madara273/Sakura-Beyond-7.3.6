@@ -634,6 +634,17 @@ struct sde_hw_sspp_ops {
 	void (*setup_dgm_csc)(struct sde_hw_pipe *ctx,
 		enum sde_sspp_multirect_index index, struct sde_csc_cfg *data);
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/**
+	 * setup_csc_v2 - setup color space conversion of an RGB layer for Iris5
+	 * @ctx: Pointer to pipe context
+	 * @fmt: Pointer to the layer format
+	 * @data: Pointer to config structure
+	 */
+	void (*setup_csc_v2)(struct sde_hw_pipe *ctx,
+		const struct sde_format *fmt, struct sde_csc_cfg *data);
+#endif
+
 	/**
 	 * clear_meta_error - clear the meta error-code registers
 	 * @ctx: Pointer to pipe context
@@ -820,6 +831,11 @@ struct sde_hw_pipe *sde_hw_sspp_init(enum sde_sspp idx,
  * @ctx:  Pointer to SSPP driver context returned by sde_hw_sspp_init
  */
 void sde_hw_sspp_destroy(struct sde_hw_pipe *ctx);
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+/* The offset of a sub-block for the Iris5 driver */
+int iris_sspp_subblk_offset(struct sde_hw_pipe *ctx, int s_id, u32 *idx);
+#endif
 
 #endif /*_SDE_HW_SSPP_H */
 

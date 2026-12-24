@@ -13,6 +13,9 @@
 #include "sde_hw_pingpong.h"
 #include "sde_dbg.h"
 #include "sde_kms.h"
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+#include "iris/dsi_iris5_api.h"
+#endif
 
 #define PP_TEAR_CHECK_EN                0x000
 #define PP_SYNC_CONFIG_VSYNC            0x004
@@ -331,6 +334,9 @@ static int sde_hw_pp_setup_dither(struct sde_hw_pingpong *pp,
 		dither->c3_bitdepth >= DITHER_DEPTH_MAP_INDEX)
 		return -EINVAL;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	iris_sde_update_dither_depth_map(dither_depth_map);
+#endif
 	offset += 4;
 	data = dither_depth_map[dither->c0_bitdepth] & REG_MASK(2);
 	data |= (dither_depth_map[dither->c1_bitdepth] & REG_MASK(2)) << 2;

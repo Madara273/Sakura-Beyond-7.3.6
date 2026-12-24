@@ -2562,6 +2562,11 @@ int iris_enable(struct dsi_panel *panel, struct dsi_panel_cmd_set *on_cmds)
 	abyp_status_gpio = iris_exit_abyp(false);
 	if (abyp_status_gpio == 1) {
 		IRIS_LOGE("%s(), failed to exit abyp!", __func__);
+		/* The link still goes straight to the panel, so light it up. */
+		pcfg->abypss_ctrl.abypass_mode = ANALOG_BYPASS_MODE;
+		if (on_cmds)
+			rc = iris_dsi_send_cmds(panel, on_cmds->cmds,
+						on_cmds->count, on_cmds->state);
 		return rc;
 	}
 #endif

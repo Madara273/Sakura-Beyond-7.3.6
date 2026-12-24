@@ -364,6 +364,12 @@ static bool _sde_encoder_is_autorefresh_enabled(
 	if (!drm_conn || !drm_conn->state)
 		return false;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (iris_is_dual_supported() &&
+	    iris_secondary_display_autorefresh(sde_enc->cur_master))
+		return true;
+#endif
+
 	return sde_connector_get_property(drm_conn->state,
 			CONNECTOR_PROP_AUTOREFRESH) ? true : false;
 }

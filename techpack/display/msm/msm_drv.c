@@ -1151,7 +1151,12 @@ static void msm_lastclose(struct drm_device *dev)
 			DRM_INFO("wait for crtc mask 0x%x failed, commit anyway...\n",
 				priv->pending_crtcs);
 
-		rc = kms->funcs->trigger_null_flush(kms);
+		rc = 0;
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+		/* An empty frame would take the splash away before Iris5 is set up. */
+		if (!iris_is_chip_supported())
+#endif
+			rc = kms->funcs->trigger_null_flush(kms);
 		if (rc)
 			return;
 	}

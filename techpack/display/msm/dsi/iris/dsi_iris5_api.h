@@ -56,6 +56,7 @@ bool iris_is_dual_supported(void);
 int iris_sde_kms_iris_operate(struct msm_kms *kms,
 		u32 operate_type, struct msm_iris_operate_value *operate_value);
 void iris_sde_update_dither_depth_map(uint32_t *map);
+void iris_sde_hw_sspp_setup_csc_v2(void *pctx, const void *pfmt, void *pdata);
 void iris_sde_prepare_for_kickoff(uint32_t num_phys_encs, void *phys_enc);
 void iris_sde_encoder_sync_panel_brightness(uint32_t num_phys_encs,
 		void *phys_enc);

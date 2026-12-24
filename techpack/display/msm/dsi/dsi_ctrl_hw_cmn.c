@@ -17,6 +17,9 @@
 #include "sde_dbg.h"
 #include "sde_dsc_helper.h"
 #include "sde_vdc_helper.h"
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+#include "iris/dsi_iris5_api.h"
+#endif
 
 #define MMSS_MISC_CLAMP_REG_OFF           0x0014
 #define DSI_CTRL_DYNAMIC_FORCE_ON         (0x23F|BIT(8)|BIT(9)|BIT(11)|BIT(21))
@@ -886,6 +889,11 @@ void dsi_ctrl_hw_cmn_kickoff_command(struct dsi_ctrl_hw *ctrl_hw,
 	reg = DSI_R32(ctrl_hw, DSI_DMA_FIFO_CTRL);
 	reg |= BIT(20);/* Disable write watermark*/
 	reg |= BIT(16);/* Disable read watermark */
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/* Refill at 15/16 full, the Iris5 tables come in long bursts. */
+	if (iris_is_chip_supported())
+		reg = 0x33;
+#endif
 
 	DSI_W32(ctrl_hw, DSI_DMA_FIFO_CTRL, reg);
 	DSI_W32(ctrl_hw, DSI_DMA_CMD_OFFSET, cmd->offset);

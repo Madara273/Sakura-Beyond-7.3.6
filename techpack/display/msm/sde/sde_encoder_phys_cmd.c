@@ -10,6 +10,9 @@
 #include "sde_core_irq.h"
 #include "sde_formats.h"
 #include "sde_trace.h"
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+#include "iris/dsi_iris5_api.h"
+#endif
 
 #define SDE_DEBUG_CMDENC(e, fmt, ...) SDE_DEBUG("enc%d intf%d " fmt, \
 		(e) && (e)->base.parent ? \
@@ -33,8 +36,14 @@
 #define DEFAULT_TEARCHECK_SYNC_THRESH_CONTINUE	4
 
 #define SDE_ENC_WR_PTR_START_TIMEOUT_US 20000
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+/* With the second Iris5 input the switch has to fit between two frames. */
+#define AUTOREFRESH_SEQ1_POLL_TIME	(iris_is_dual_supported() ? 1000 : 2000)
+#define AUTOREFRESH_SEQ2_POLL_TIME	(iris_is_dual_supported() ? 2000 : 25000)
+#else
 #define AUTOREFRESH_SEQ1_POLL_TIME	2000
 #define AUTOREFRESH_SEQ2_POLL_TIME	25000
+#endif
 #define AUTOREFRESH_SEQ2_POLL_TIMEOUT	1000000
 #define TEAR_DETECT_CTRL	0x14
 
@@ -71,6 +80,11 @@ static uint64_t _sde_encoder_phys_cmd_get_autorefresh_property(
 
 	if (!conn || !conn->state)
 		return 0;
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (iris_is_dual_supported() && iris_secondary_display_autorefresh(phys_enc))
+		return 1;
+#endif
 
 	return sde_connector_get_property(conn->state,
 				CONNECTOR_PROP_AUTOREFRESH);
@@ -2305,6 +2319,12 @@ static void _sde_encoder_autorefresh_disable_seq1(
 	 * 3. Enable TE back - caller will take care of it
 	 */
 	do {
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+		if (iris_is_dual_supported())
+			usleep_range(AUTOREFRESH_SEQ1_POLL_TIME,
+				     AUTOREFRESH_SEQ1_POLL_TIME + 1);
+		else
+#endif
 		udelay(AUTOREFRESH_SEQ1_POLL_TIME);
 		if ((trial * AUTOREFRESH_SEQ1_POLL_TIME)
 				> (timeout_ms * USEC_PER_MSEC)) {
