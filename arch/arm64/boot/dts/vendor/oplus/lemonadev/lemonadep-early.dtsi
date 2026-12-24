@@ -232,6 +232,18 @@
 	qcom,dsi-select-sec-clocks = "pll_byte1", "pll_dsi1", "div_clk";
 };
 
+&dsi_samsung_amb670yf01_dsc_cmd_2nd {
+	qcom,mdss-dsi-bl-inverted-dbv;
+	qcom,dsi-select-clocks = "pll_byte0", "pll_dsi0", "div_clk";
+	qcom,dsi-select-sec-clocks = "pll_byte1", "pll_dsi1", "div_clk";
+};
+
+&dsi_samsung_amb670yf01_o_dsc_cmd_2nd {
+	qcom,mdss-dsi-bl-inverted-dbv;
+	qcom,dsi-select-clocks = "pll_byte0", "pll_dsi0", "div_clk";
+	qcom,dsi-select-sec-clocks = "pll_byte1", "pll_dsi1", "div_clk";
+};
+
 &dsi_samsung_sofef00_m_video {
 	qcom,mdss-dsi-bl-inverted-dbv;
 	qcom,dsi-select-clocks = "pll_byte0", "pll_dsi0";
