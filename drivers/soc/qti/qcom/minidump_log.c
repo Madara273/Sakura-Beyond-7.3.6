@@ -1361,6 +1361,7 @@ static int register_vmap_mem(const char *name, void *virual_addr, size_t dump_le
 	return 0;
 }
 
+#ifdef CONFIG_MODULES
 struct module_sect_attr {
 	struct bin_attribute battr;
 	unsigned long address;
@@ -1459,6 +1460,9 @@ static void md_register_module_data(void)
 	}
 	preempt_enable();
 }
+#else
+static inline void md_register_module_data(void) {}
+#endif /* CONFIG_MODULES */
 #endif /* CONFIG_QCOM_MINIDUMP_PANIC_DUMP */
 
 struct freq_log {
