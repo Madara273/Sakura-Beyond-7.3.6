@@ -9281,17 +9281,17 @@ static void sched_force_init_mm(void)
 }
 
 #if IS_ENABLED(CONFIG_SCHED_WALT)
-/* Pick the next runnable task while draining a CPU halted by WALT. */
+/*
+ * Pick the next runnable task while draining a CPU halted by WALT. This can
+ * return RETRY_TASK, the caller has to check nr_running before it tries again.
+ */
 struct task_struct *pick_migrate_task(struct rq *rq, struct rq_flags *rf)
 {
 	const struct sched_class *class;
 	struct task_struct *next;
 
-restart:
 	for_each_class(class) {
 		next = class->pick_task(rq, rf);
-		if (unlikely(next == RETRY_TASK))
-			goto restart;
 		if (next)
 			return next;
 	}
