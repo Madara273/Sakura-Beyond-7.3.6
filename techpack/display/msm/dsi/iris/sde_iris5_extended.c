@@ -11,6 +11,9 @@
 #include "dsi_iris5.h"
 #include "dsi_iris5_log.h"
 
+#define CSC_10BIT_OFFSET	4
+#define DGM_CSC_MATRIX_SHIFT	0
+
 
 int iris_sde_kms_iris_operate(struct msm_kms *kms,
 		u32 operate_type, struct msm_iris_operate_value *operate_value)
@@ -92,4 +95,75 @@ void iris_sde_encoder_wait_for_event(uint32_t num_phys_encs, void *phys_enc,
 		return;
 
 	iris_sync_panel_brightness(4, phys_enc);
+}
+
+void iris_sde_hw_sspp_setup_csc_v2(void *pctx, const void *pfmt, void *pdata)
+{
+	u32 idx = 0;
+	u32 op_mode = 0;
+	u32 clamp_shift = 0;
+	u32 val;
+	u32 op_mode_off = 0;
+	bool csc10 = false;
+	const struct sde_sspp_sub_blks *sblk;
+	struct sde_hw_pipe *ctx = pctx;
+	const struct sde_format *fmt = pfmt;
+	struct sde_csc_cfg *data = pdata;
+
+	if (!iris_is_dual_supported())
+		return;
+
+	if (!ctx || !ctx->cap || !ctx->cap->sblk)
+		return;
+
+	if (SDE_FORMAT_IS_YUV(fmt))
+		return;
+
+	if (!iris_is_chip_supported())
+		return;
+
+	sblk = ctx->cap->sblk;
+	if (iris_sspp_subblk_offset(ctx, SDE_SSPP_CSC_10BIT, &idx))
+		return;
+
+	op_mode_off = idx;
+	if (test_bit(SDE_SSPP_CSC_10BIT, &ctx->cap->features)) {
+		idx += CSC_10BIT_OFFSET;
+		csc10 = true;
+	}
+	clamp_shift = csc10 ? 16 : 8;
+	if (data && !SDE_FORMAT_IS_YUV(fmt)) {
+		op_mode |= BIT(0);
+		sde_hw_csc_matrix_coeff_setup(&ctx->hw,
+				idx, data, DGM_CSC_MATRIX_SHIFT);
+		/* Pre clamp */
+		val = (data->csc_pre_lv[0] << clamp_shift) | data->csc_pre_lv[1];
+		SDE_REG_WRITE(&ctx->hw, idx + 0x14, val);
+		val = (data->csc_pre_lv[2] << clamp_shift) | data->csc_pre_lv[3];
+		SDE_REG_WRITE(&ctx->hw, idx + 0x18, val);
+		val = (data->csc_pre_lv[4] << clamp_shift) | data->csc_pre_lv[5];
+		SDE_REG_WRITE(&ctx->hw, idx + 0x1c, val);
+
+		/* Post clamp */
+		val = (data->csc_post_lv[0] << clamp_shift) | data->csc_post_lv[1];
+		SDE_REG_WRITE(&ctx->hw, idx + 0x20, val);
+		val = (data->csc_post_lv[2] << clamp_shift) | data->csc_post_lv[3];
+		SDE_REG_WRITE(&ctx->hw, idx + 0x24, val);
+		val = (data->csc_post_lv[4] << clamp_shift) | data->csc_post_lv[5];
+		SDE_REG_WRITE(&ctx->hw, idx + 0x28, val);
+
+		/* Pre-Bias */
+		SDE_REG_WRITE(&ctx->hw, idx + 0x2c, data->csc_pre_bv[0]);
+		SDE_REG_WRITE(&ctx->hw, idx + 0x30, data->csc_pre_bv[1]);
+		SDE_REG_WRITE(&ctx->hw, idx + 0x34, data->csc_pre_bv[2]);
+
+		/* Post-Bias */
+		SDE_REG_WRITE(&ctx->hw, idx + 0x38, data->csc_post_bv[0]);
+		SDE_REG_WRITE(&ctx->hw, idx + 0x3c, data->csc_post_bv[1]);
+		SDE_REG_WRITE(&ctx->hw, idx + 0x40, data->csc_post_bv[2]);
+	}
+	IRIS_LOGD("%s(), name:%s offset:%x ctx->idx:%x op_mode:%x",
+			__func__, sblk->csc_blk.name, idx, ctx->idx, op_mode);
+	SDE_REG_WRITE(&ctx->hw, op_mode_off, op_mode);
+	wmb();
 }

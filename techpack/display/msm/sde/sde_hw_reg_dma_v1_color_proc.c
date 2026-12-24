@@ -6,6 +6,9 @@
 
 #include <drm/msm_drm_pp.h>
 #include <linux/vmalloc.h>
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+#include "iris/dsi_iris5_api.h"
+#endif
 #include "sde_reg_dma.h"
 #include "sde_hw_reg_dma_v1_color_proc.h"
 #include "sde_hw_color_proc_common_v4.h"
@@ -4891,9 +4894,20 @@ void reg_dmav2_setup_dspp_igcv4(struct sde_hw_dspp *ctx, void *cfg)
 		data[j++] = (u16)(lut_cfg->c0[i] << 4);
 		data[j++] = (u16)(lut_cfg->c1[i] << 4);
 	}
-	data[j++] = (4095 << 4);
-	data[j++] = (4095 << 4);
-	data[j++] = (4095 << 4);
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/* The tables for Iris5 bring their own end points. */
+	if (iris_is_chip_supported() &&
+	    lut_cfg->c0_last && lut_cfg->c1_last && lut_cfg->c2_last) {
+		data[j++] = (u16)(lut_cfg->c2_last << 4);
+		data[j++] = (u16)(lut_cfg->c0_last << 4);
+		data[j++] = (u16)(lut_cfg->c1_last << 4);
+	} else
+#endif
+	{
+		data[j++] = (4095 << 4);
+		data[j++] = (4095 << 4);
+		data[j++] = (4095 << 4);
+	}
 	REG_DMA_SETUP_OPS(dma_write_cfg, 0, (u32 *)data, len,
 			REG_BLK_LUT_WRITE, 0, 0, 0);
 	/* table select is only relevant to SSPP Gamut */

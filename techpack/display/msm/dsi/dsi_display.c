@@ -295,6 +295,12 @@ static void dsi_display_read_amb670_id2(struct dsi_display *display)
 	    atomic_read(&panel->esd_recovery_pending))
 		return;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/* Behind Iris5 the panel answers plain reads only in bypass. */
+	if (panel->iris_active && iris_is_pt_mode(panel))
+		return;
+#endif
+
 	panel->amb670_id2_sampled = true;
 	ret = dsi_display_cmd_rx_locked(display, &cmd);
 	if (ret == sizeof(id2)) {
@@ -585,10 +591,16 @@ error:
 static int dsi_host_alloc_cmd_tx_buffer(struct dsi_display *display)
 {
 	int rc = 0, cnt = 0;
+	u32 size = SZ_4K;
 	struct dsi_display_ctrl *display_ctrl;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	/* One batch of Iris5 tables is far larger than 4K. */
+	if (iris_is_chip_supported())
+		size = SZ_256K;
+#endif
 	display->tx_cmd_buf = msm_gem_new(display->drm_dev,
-			SZ_4K,
+			size,
 			MSM_BO_UNCACHED);
 
 	if (IS_ERR_OR_NULL(display->tx_cmd_buf)) {
@@ -598,7 +610,7 @@ static int dsi_host_alloc_cmd_tx_buffer(struct dsi_display *display)
 		goto error;
 	}
 
-	display->cmd_buffer_size = SZ_4K;
+	display->cmd_buffer_size = size;
 
 	display->aspace = msm_gem_smmu_address_space_get(
 			display->drm_dev, MSM_SMMU_DOMAIN_UNSECURE);
@@ -638,7 +650,7 @@ static int dsi_host_alloc_cmd_tx_buffer(struct dsi_display *display)
 
 	display_for_each_ctrl(cnt, display) {
 		display_ctrl = &display->ctrl[cnt];
-		display_ctrl->ctrl->cmd_buffer_size = SZ_4K;
+		display_ctrl->ctrl->cmd_buffer_size = size;
 		display_ctrl->ctrl->cmd_buffer_iova =
 					display->cmd_buffer_iova;
 		display_ctrl->ctrl->vaddr = display->vaddr;
@@ -907,9 +919,12 @@ static int dsi_display_validate_status(struct dsi_display_ctrl *ctrl,
 	int rc;
 
 #if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
-	if (display->panel->iris_active && iris_is_pt_mode(display->panel))
+	if (display->panel->iris_active && iris_is_pt_mode(display->panel)) {
 		rc = iris_read_status(ctrl, display->panel);
-	else
+		/* 2 means that the chip has just gone back to bypass */
+		if (rc == 2)
+			rc = dsi_display_read_status(ctrl, display);
+	} else
 #endif
 	rc = dsi_display_read_status(ctrl, display);
 	if (rc <= 0) {
@@ -4290,6 +4305,11 @@ error:
 
 static bool dsi_display_validate_panel_resources(struct dsi_display *display)
 {
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (!strcmp(display->display_type, "secondary") && iris_is_dual_supported())
+		return true;
+#endif
+
 	if (!is_sim_panel(display)) {
 		if (!display->panel->host_config.ext_bridge_mode &&
 				!gpio_is_valid(display->panel->reset_config.reset_gpio)) {
@@ -5969,6 +5989,10 @@ error_ctrl_deinit:
 	(void)dsi_display_debugfs_deinit(display);
 error:
 	mutex_unlock(&display->display_lock);
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (!rc && display->panel->iris_active)
+		iris_register_osd_irq(display);
+#endif
 	if (!rc) {
 		int fod_ret = oplus_fod_register(display);
 
@@ -6128,6 +6152,45 @@ static void dsi_display_firmware_display(const struct firmware *fw,
 	DSI_DEBUG("success\n");
 }
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+/*
+ * Iris5 has a second DSI input: the picture on it is laid over the motion
+ * compensated one. It shows up as a second built-in display, so the display
+ * service has to know about Iris5 before this makes sense.
+ */
+static bool iris_dual;
+module_param(iris_dual, bool, 0444);
+MODULE_PARM_DESC(iris_dual, "Register the second DSI input of the Iris5 chip");
+
+static void dsi_display_add_iris_secondary(const struct device_node *mdp_node)
+{
+	static const char * const variants[][2] = {
+		{ "pxlw,dsi-display-primary-active", "pxlw,dsi-display-secondary-active" },
+		{ "pxlw,dsi-display-primary-2nd-active",
+		  "pxlw,dsi-display-secondary-2nd-active" },
+	};
+	struct dsi_display_boot_param *first = &boot_displays[DSI_PRIMARY];
+	struct dsi_display_boot_param *second = &boot_displays[DSI_SECONDARY];
+	const char *primary, *secondary;
+	int i;
+
+	if (!iris_dual || !first->boot_disp_en || second->boot_disp_en)
+		return;
+
+	for (i = 0; i < ARRAY_SIZE(variants); i++) {
+		if (of_property_read_string(mdp_node, variants[i][0], &primary) ||
+		    of_property_read_string(mdp_node, variants[i][1], &secondary) ||
+		    strcmp(first->name, primary))
+			continue;
+
+		strscpy(second->name, secondary, sizeof(second->name));
+		second->boot_disp_en = true;
+		DSI_INFO("Iris5 secondary panel: %s\n", second->name);
+		return;
+	}
+}
+#endif
+
 int dsi_display_dev_probe(struct platform_device *pdev)
 {
 	struct dsi_display *display = NULL;
@@ -6178,6 +6241,11 @@ int dsi_display_dev_probe(struct platform_device *pdev)
 
 	if (!strcmp(display->display_type, "secondary"))
 		index = DSI_SECONDARY;
+
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (!display->trusted_vm_env)
+		dsi_display_add_iris_secondary(mdp_node);
+#endif
 
 	boot_disp = &boot_displays[index];
 	node = pdev->dev.of_node;

@@ -1284,8 +1284,9 @@ int dsi_message_validate_tx_mode(struct dsi_ctrl *dsi_ctrl,
 	}
 
 	if (*flags & DSI_CTRL_CMD_FETCH_MEMORY) {
-		if ((dsi_ctrl->cmd_len + cmd_len + 4) > SZ_4K) {
-			DSI_CTRL_ERR(dsi_ctrl, "Cannot transfer,size is greater than 4096\n");
+		if ((dsi_ctrl->cmd_len + cmd_len + 4) > dsi_ctrl->cmd_buffer_size) {
+			DSI_CTRL_ERR(dsi_ctrl, "Cannot transfer,size is greater than %u\n",
+				     dsi_ctrl->cmd_buffer_size);
 			return -ENOTSUPP;
 		}
 	}
@@ -1577,9 +1578,10 @@ static int dsi_message_tx(struct dsi_ctrl *dsi_ctrl, struct dsi_cmd_desc *cmd_de
 			cmdbuf[dsi_ctrl->cmd_len + cnt] = buffer[cnt];
 
 		dsi_ctrl->cmd_len += length;
-		msm_gem_sync(dsi_ctrl->tx_cmd_buf);
 
+		/* The controller reads a batch only after its last command. */
 		if (*flags & DSI_CTRL_CMD_LAST_COMMAND) {
+			msm_gem_sync(dsi_ctrl->tx_cmd_buf);
 			cmd_mem.length = dsi_ctrl->cmd_len;
 			dsi_ctrl->cmd_len = 0;
 		} else {
