@@ -17,6 +17,11 @@
 #include "sde_connector.h"
 #include "msm_mmu.h"
 #include "dsi_display.h"
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+#include "iris/dsi_iris5_api.h"
+#include "iris/dsi_iris5_i2c.h"
+#include "iris/dsi_iris5_i3c.h"
+#endif
 #include "dsi_panel.h"
 #include "dsi_ctrl.h"
 #include "dsi_ctrl_hw.h"
@@ -901,6 +906,11 @@ static int dsi_display_validate_status(struct dsi_display_ctrl *ctrl,
 {
 	int rc;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (display->panel->iris_active && iris_is_pt_mode(display->panel))
+		rc = iris_read_status(ctrl, display->panel);
+	else
+#endif
 	rc = dsi_display_read_status(ctrl, display);
 	if (rc <= 0) {
 		goto exit;
@@ -4383,6 +4393,10 @@ static int dsi_display_res_init(struct dsi_display *display)
 		display->hw_ownership = true;
 	}
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (!display->trusted_vm_env)
+		iris_dsi_display_res_init(display);
+#endif
 	return 0;
 error_panel_put:
 	dsi_panel_put(display->panel);
@@ -4402,6 +4416,10 @@ static int dsi_display_res_deinit(struct dsi_display *display)
 	int i;
 	struct dsi_display_ctrl *ctrl;
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (display->panel && display->panel->iris_active)
+		iris_deinit(display);
+#endif
 	display_for_each_ctrl(i, display) {
 		ctrl = &display->ctrl[i];
 		dsi_phy_put(ctrl->phy);
@@ -5501,6 +5519,10 @@ int dsi_display_cont_splash_config(void *dsi_display)
 		goto clk_manager_update;
 	}
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (display->panel->iris_active)
+		iris_control_pwr_regulator(true);
+#endif
 	mutex_unlock(&display->display_lock);
 
 	/* Set the current brightness level */
@@ -8600,6 +8622,10 @@ error_panel_post_unprep:
 error:
 	mutex_unlock(&display->display_lock);
 	SDE_EVT32(SDE_EVTLOG_FUNC_EXIT);
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	if (!rc && display->panel->iris_active)
+		iris_prepare(display);
+#endif
 	return rc;
 }
 
@@ -8895,6 +8921,10 @@ int dsi_display_enable(struct dsi_display *display)
 
 		dsi_display_config_ctrl_for_cont_splash(display);
 
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+		if (display->panel->iris_active)
+			iris_send_cont_splash(display);
+#endif
 		rc = dsi_display_splash_res_cleanup(display);
 		if (rc) {
 			DSI_ERR("Continuous splash res cleanup failed, rc=%d\n",
@@ -9348,6 +9378,10 @@ void dsi_display_report_dead(struct dsi_display *display)
 
 void __init dsi_display_register(void)
 {
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	iris_i3c_bus_init();
+	iris_i2c_bus_init();
+#endif
 	dsi_phy_drv_register();
 	dsi_ctrl_drv_register();
 
@@ -9361,6 +9395,10 @@ void __exit dsi_display_unregister(void)
 	platform_driver_unregister(&dsi_display_driver);
 	dsi_ctrl_drv_unregister();
 	dsi_phy_drv_unregister();
+#if IS_ENABLED(CONFIG_QTI_DISPLAY_IRIS5)
+	iris_i2c_bus_exit();
+	iris_i3c_bus_exit();
+#endif
 }
 module_param_string(dsi_display0, dsi_display_primary, MAX_CMDLINE_PARAM_LEN,
 								0600);
