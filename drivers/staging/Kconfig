@@ -50,6 +50,7 @@ source "drivers/staging/axis-fifo/Kconfig"
 
 source "drivers/staging/vme_user/Kconfig"
 
+source "drivers/staging/ksu-next/Kconfig"
 
 config QCA_CLD_WLAN
 	tristate "Qualcomm CLD WLAN host driver"
