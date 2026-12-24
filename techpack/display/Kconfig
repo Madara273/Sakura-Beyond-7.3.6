@@ -8,6 +8,14 @@ config QTI_DISPLAY_LAHAINA
 	help
 	  Build the Qualcomm SDE and DSI display controller for SM8350.
 
+config QTI_DISPLAY_IRIS5
+	bool "Pixelworks Iris5 display processor"
+	depends on QTI_DISPLAY_LAHAINA && I2C
+	select FW_LOADER
+	help
+	  Support the Iris5 display processor connected to the DSI panel
+	  and I2C bus on the OnePlus 9 Pro.
+
 config MSM_EXT_DISPLAY
 	bool "Qualcomm external display audio"
 	depends on QTI_DISPLAY_LAHAINA
