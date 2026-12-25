@@ -78,9 +78,6 @@ static inline char *sakura_strncpy(char *dst, const char *src, size_t n)
 	__ret;								\
 })
 
-/* The core no longer keeps unused clocks on until all consumers are ready */
-#define CLK_DONT_HOLD_STATE	0
-
 #undef strncpy
 #define strncpy(dst, src, n) sakura_strncpy(dst, src, n)
 #endif /* __ASSEMBLY__ */
