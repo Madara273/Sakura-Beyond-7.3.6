@@ -29,6 +29,7 @@
  * * CLK_IS_CRITICAL - do not gate, ever
  * * CLK_OPS_PARENT_ENABLE - parents need enable during gate/ungate, set rate and re-parent
  * * CLK_DUTY_CYCLE_PARENT - duty cycle call may be forwarded to the parent clock
+ * * CLK_DONT_HOLD_STATE - do not hold the boot state until sync_state()
  */
 /* Please update clk_flags[] in drivers/clk/clk.c when making changes here! */
 #define CLK_SET_RATE_GATE	BIT(0)
@@ -45,6 +46,7 @@
 #define CLK_IS_CRITICAL		BIT(11)
 #define CLK_OPS_PARENT_ENABLE	BIT(12)
 #define CLK_DUTY_CYCLE_PARENT	BIT(13)
+#define CLK_DONT_HOLD_STATE	BIT(14)
 
 struct clk;
 struct clk_hw;
@@ -1450,6 +1452,7 @@ int __must_check of_clk_hw_register(struct device_node *node, struct clk_hw *hw)
 void clk_unregister(struct clk *clk);
 
 void clk_hw_unregister(struct clk_hw *hw);
+void clk_sync_state(struct device *dev);
 
 /* helper functions */
 const char *__clk_get_name(const struct clk *clk);
