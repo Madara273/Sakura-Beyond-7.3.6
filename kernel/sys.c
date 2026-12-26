@@ -1357,6 +1357,27 @@ static void override_custom_release(char *release, size_t len)
 #endif
 }
 
+static void ensure_android_bpf_release(const char *comm, struct new_utsname *name)
+{
+	unsigned int major, minor;
+
+	if (!IS_ENABLED(CONFIG_ANDROID_BINDER_IPC) ||
+	    LINUX_VERSION_MAJOR < 5 ||
+	    (LINUX_VERSION_MAJOR == 5 && LINUX_VERSION_PATCHLEVEL < 15) ||
+	    (current->personality & UNAME26) ||
+	    !uid_eq(current_euid(), GLOBAL_ROOT_UID) ||
+	    (strcmp(comm, "netbpfload") && strcmp(comm, "bpfloader")))
+		return;
+
+	/* Android 26Q3 requires a kernel release of at least 5.15. */
+	if (sscanf(name->release, "%u.%u", &major, &minor) == 2 &&
+	    (major > 5 || (major == 5 && minor >= 15)))
+		return;
+
+	strscpy_pad(name->release, UTS_RELEASE, sizeof(name->release));
+	pr_notice_once("Android BPF loader: reporting kernel release %s\n", UTS_RELEASE);
+}
+
 /*
  * Work around broken programs that cannot handle "Linux 3.0".
  * Instead we map 3.x to 2.6.40+x, so e.g. 3.0 would be 2.6.40
@@ -1416,6 +1437,7 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 #endif
 
 	override_custom_release(tmp.release, sizeof(tmp.release));
+	ensure_android_bpf_release(comm, &tmp);
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 

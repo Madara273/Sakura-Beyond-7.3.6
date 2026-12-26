@@ -21,6 +21,7 @@ obj-y :=	open.o read_write.o file_table.o super.o \
 obj-$(CONFIG_BUFFER_HEAD)	+= buffer.o mpage.o
 obj-$(CONFIG_PROC_FS)		+= proc_namespace.o
 obj-$(CONFIG_KSU_SUSFS)		+= susfs.o
+obj-$(CONFIG_ANDROID_BPF_LEGACY_KVER) += android_bpf_compat.o
 obj-$(CONFIG_LEGACY_DIRECT_IO)	+= direct-io.o
 obj-y				+= notify/
 obj-$(CONFIG_EPOLL)		+= eventpoll.o

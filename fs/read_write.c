@@ -575,6 +575,9 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
 	else
 		ret = -EINVAL;
 	if (ret > 0) {
+		if (IS_ENABLED(CONFIG_ANDROID_BPF_LEGACY_KVER) && pos &&
+		    unlikely(is_global_init(current->group_leader)))
+			android_bpf_fix_product_prop(file, buf, *pos - ret, ret);
 		fsnotify_access(file);
 		add_rchar(current, ret);
 	}

@@ -14,6 +14,15 @@ config ANDROID_BINDER_IPC
 	  Android process, using Binder to identify, invoke and pass arguments
 	  between said processes.
 
+config ANDROID_BPF_LEGACY_KVER
+	bool "Correct legacy Android BPF kernel version overrides"
+	depends on ANDROID_BINDER_IPC
+	help
+	  When Android init reads the product properties, replace a BPF
+	  kernel version override older than 5.15 with the running kernel's
+	  version. This supports ROMs built with an older BPF backport version
+	  and a loader that gives the property priority over uname.
+
 config ANDROID_BINDER_IPC_RUST
 	bool "Rust version of Android Binder IPC Driver"
 	depends on RUST && MMU && NET && !ANDROID_BINDER_IPC
